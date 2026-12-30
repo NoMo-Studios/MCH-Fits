@@ -1,7 +1,7 @@
 // MCH Fits · tu armario y el look de cada día.
 import { fileToCanvas, aiCut, basicCut, plain, encode, colorOf, denimWord, COLORS } from './cut.js';
 
-const VERSION = '1.5';
+const VERSION = '1.5.1';
 const SB = 'https://snjrscclpttlbzrlfzzx.supabase.co';
 const PK = 'sb_publishable_3jfcXLyycQ45nJuRi_wlEA_l9_4eAx-';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNuanJzY2NscHR0bGJ6cmxmenp4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MDg5NzcsImV4cCI6MjExNDE4NDk3N30.e58Pzm4r4VOeIG7FR2joqmwUDgIrQk52RZiAV63vx1I';
@@ -1197,6 +1197,12 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && L.user) { dayReset(); $('#today').textContent = nice(new Date()); pull(); refreshWeather(); ensureLook(); renderAll(); }
   if (document.visibilityState === 'hidden' && L.user && L.dirty) sync();
 });
+// Sin zoom: ni con dos toques ni con dos dedos, como una app de verdad
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
+let lastTouch = 0;
+document.addEventListener('touchend', e => { const t = Date.now(); if (t - lastTouch < 300 && !e.target.closest('button,a,label,input,textarea,select,summary,.range')) e.preventDefault(); lastTouch = t; }, { passive: false });
 document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea,select')) e.preventDefault(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => { });
 function hideBoot() { const b = $('#boot'); if (!b) return; b.classList.add('gone'); setTimeout(() => b.remove(), 450); }

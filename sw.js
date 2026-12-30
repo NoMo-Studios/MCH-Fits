@@ -1,6 +1,6 @@
 // MCH Fits · funciona sin conexión y se actualiza sola.
 // Siempre intenta bajar la versión nueva; si no hay internet, usa la guardada.
-const CACHE = 'mchfits-1.5';
+const CACHE = 'mchfits-1.5.1';
 const SHELL = ['./', './index.html', './app.js', './cut.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
