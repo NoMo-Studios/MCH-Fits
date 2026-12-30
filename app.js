@@ -1,7 +1,7 @@
 // MCH Fits · tu armario y el look de cada día.
 import { fileToCanvas, aiCut, basicCut, plain, encode, colorOf, denimWord, COLORS, hexLab } from './cut.js';
 
-const VERSION = '1.6';
+const VERSION = '1.7.1';
 const SB = 'https://snjrscclpttlbzrlfzzx.supabase.co';
 const PK = 'sb_publishable_3jfcXLyycQ45nJuRi_wlEA_l9_4eAx-';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNuanJzY2NscHR0bGJ6cmxmenp4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MDg5NzcsImV4cCI6MjExNDE4NDk3N30.e58Pzm4r4VOeIG7FR2joqmwUDgIrQk52RZiAV63vx1I';
@@ -21,7 +21,7 @@ const caeOf = i => i.cae || ({ corto: 'corto', cortodep: 'corto', mallas: 'tobil
 // [clave, nombre, género (m, f, mp, fp), abriga, para, vaquero]
 const TYPE_LIST = {
   abrigo: [['plumifero', 'Plumífero', 'm', 4], ['abrigo', 'Abrigo', 'm', 4, 'arreglado'], ['parka', 'Parka', 'f', 4], ['cazadora', 'Cazadora', 'f', 3], ['bomber', 'Bomber', 'f', 3], ['cuero', 'Chaqueta de cuero', 'f', 3]],
-  capa: [['capucha', 'Sudadera con capucha', 'f', 3], ['sudadera', 'Sudadera', 'f', 2], ['jersey', 'Jersey', 'm', 3], ['cremallera', 'Jersey de cremallera', 'm', 3], ['cardigan', 'Cárdigan', 'm', 2], ['sobrecamisa', 'Sobrecamisa', 'f', 2], ['vaquera', 'Chaqueta vaquera', 'f', 2, 'calle', 1], ['varsity', 'Chaqueta varsity', 'f', 2], ['cortavientos', 'Cortavientos', 'm', 2]],
+  capa: [['capucha', 'Sudadera con capucha', 'f', 3], ['sudadera', 'Sudadera', 'f', 2], ['jersey', 'Jersey', 'm', 3], ['cremallera', 'Jersey de cremallera', 'm', 3], ['cardigan', 'Cárdigan', 'm', 2], ['sobrecamisa', 'Sobrecamisa', 'f', 2], ['vaquera', 'Chaqueta vaquera', 'f', 2, 'calle', 1], ['varsity', 'Chaqueta varsity', 'f', 2], ['cortavientos', 'Cortavientos', 'm', 2], ['chandaltop', 'Chaqueta de chándal', 'f', 2]],
   arriba: [['camiseta', 'Camiseta', 'f', 1], ['mangalarga', 'Manga larga', 'f', 2], ['polo', 'Polo', 'm', 1], ['camisa', 'Camisa', 'f', 2, 'arreglado'], ['tirantes', 'Camiseta sin mangas', 'f', 1], ['tecnica', 'Camiseta técnica', 'f', 1, 'deporte']],
   abajo: [['vaquero', 'Vaquero', 'm', 2, 'calle', 1], ['cargo', 'Cargo', 'm', 2], ['chandal', 'Chándal', 'm', 2], ['pinzas', 'Pantalón de pinzas', 'm', 2, 'arreglado'], ['pantalon', 'Pantalón', 'm', 2], ['corto', 'Pantalón corto', 'm', 1], ['cortodep', 'Corto de deporte', 'm', 1, 'deporte'], ['mallas', 'Mallas', 'fp', 1, 'deporte']],
   calzado: [['zapatillas', 'Zapatillas', 'fp', 2], ['botas', 'Botas', 'fp', 3], ['mocasines', 'Mocasines', 'mp', 2, 'arreglado'], ['running', 'Zapatillas de correr', 'fp', 2, 'deporte'], ['chanclas', 'Chanclas', 'fp', 1]],
@@ -214,7 +214,7 @@ async function silentRelocate() {
 
 /* ================= El plan del día: base, capa que te quitas, ropa de debajo ================= */
 // Prendas que se quitan y se llevan en la mano sin problema
-const EASY = new Set(['vaquera', 'sobrecamisa', 'cremallera', 'cortavientos', 'cardigan', 'varsity', 'sudadera', 'capucha', 'cazadora', 'bomber', 'cuero']);
+const EASY = new Set(['vaquera', 'sobrecamisa', 'cremallera', 'cortavientos', 'chandaltop', 'cardigan', 'varsity', 'sudadera', 'capucha', 'cazadora', 'bomber', 'cuero']);
 // Lo que cuenta como chaqueta (además de todo lo de abrigo)
 const JACKET = new Set(['vaquera', 'varsity', 'cortavientos']);
 const bandFor = t => BANDS.find(b => t < b.max) || BANDS[4];
@@ -334,6 +334,16 @@ const keyOf = look => Object.values(look || {}).filter(Boolean).sort().join('_')
 function recentSet() { const lim = dayKey(new Date(Date.now() - 3 * 864e5)), r = new Set(); for (const h of Object.values(D.hist)) if (h.id >= lim && h.id !== dayKey()) for (const v of Object.values(h.look || {})) r.add(v); return r; }
 function likeCount() { const m = {}; for (const f of Object.values(D.favs)) for (const v of Object.values(f.look || {})) m[v] = (m[v] || 0) + 1; return m; }
 const ctxNow = P => ({ occ: L.occ, likes: likeCount(), recent: recentSet(), rain: (P || plan()).rain });
+/* Conjuntos: una prenda de arriba y una de abajo que van juntas (chándal, vaquera con vaquero, camisa con corto) */
+const SET_TOP = ['arriba', 'capa', 'abrigo'];
+const canSet = it => it && (it.hueco === 'abajo' || SET_TOP.includes(it.hueco));
+const setMate = it => it && it.conj ? items().find(o => o.id !== it.id && o.conj === it.conj) || null : null;
+// El conjunto entero puesto hoy: [arriba, abajo] o null
+function wholeSet(look) {
+  const b = byId(look.abajo); if (!b || !b.conj) return null;
+  for (const s of SET_TOP) { const t = byId(look[s]); if (t && t.conj === b.conj) return [t, b]; }
+  return null;
+}
 function score(look, ctx) {
   const its = Object.entries(look).map(([s, id]) => [s, byId(id)]).filter(x => x[1]);
   if (!its.length) return 0;
@@ -345,9 +355,18 @@ function score(look, ctx) {
   const strong = col.filter(([, i]) => i.familia === 'color').length; if (strong > 1) sc -= 10;
   const prints = col.filter(([, i]) => i.estampado === 'estampado').length; if (prints > 1) sc -= 10;
   if (strong + prints >= 1) sc -= col.filter(([, i]) => i.familia !== 'neutro' && i.familia !== 'color' && i.estampado !== 'estampado').length * 1.5;
+  // Conjunto entero: suma un poco (no siempre, que la parte de abajo también va suelta). Piezas de dos conjuntos distintos: no
+  const whole = wholeSet(look), bot = byId(look.abajo);
+  if (whole) sc += ctx.setBias ?? 1;
+  // Piezas de dos conjuntos distintos: se combinan como cualquier prenda, salvo si los colores son casi iguales
+  // (gris con otro gris, negro con marino): eso parece un conjunto que no casa. Los dos negros sí valen
+  else if (bot && bot.conj) for (const x of SET_TOP) {
+    const t = byId(look[x]); if (!t || !t.conj || t.conj === bot.conj || (t.color === 'negro' && bot.color === 'negro')) continue;
+    const a = hexLab(t.hex), b = hexLab(bot.hex); if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 25) sc -= 6;
+  }
   const den = col.filter(([s, i]) => i.familia === 'vaquero' && s !== 'calzado').map(([, i]) => +i.claridad || .5);
-  if (den.length >= 2) { const d = Math.abs(den[0] - den[1]); sc -= (d > .12 && d < .35) ? 6 : 1; }
-  if (fams.size === 1 && col.length >= 3) { const Lg = col.map(([, i]) => +i.claridad || .5); if (Math.max(...Lg) - Math.min(...Lg) < .2) sc -= 3; }
+  if (den.length >= 2 && !whole) { const d = Math.abs(den[0] - den[1]); sc -= (d > .12 && d < .35) ? 6 : 1; }
+  if (fams.size === 1 && col.length >= 3 && !whole) { const Lg = col.map(([, i]) => +i.claridad || .5); if (Math.max(...Lg) - Math.min(...Lg) < .2) sc -= 3; }
   const top = look.capa || look.abrigo || look.arriba;
   if (top && look.abajo && byId(top) && byId(look.abajo)) { const d = Math.abs((+byId(top).claridad || .5) - (+byId(look.abajo).claridad || .5)); if (d > .25) sc += 1.5; }
   const sh = look.calzado && byId(look.calzado);
@@ -360,6 +379,8 @@ const seen = new Set(); let cyc = {}, selSlot = null;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function generate() {
   const P = plan(), ctx = ctxNow(P), lists = {};
+  // Unas veces toca el conjunto entero y otras la parte de abajo con otra cosa
+  ctx.setBias = Math.random() < .4 ? 2.5 : -.5;
   for (const s in P.need) lists[s] = candidates(s, P.need[s], L.occ, P);
   for (const s in P.opt) lists[s] = candidates(s, P.opt[s], L.occ, P, true);
   const locked = {}; for (const s in L.locked) if (byId(L.locked[s]) && (s in P.need || s in P.opt)) locked[s] = L.locked[s];
@@ -573,6 +594,8 @@ function renderHoy() {
     for (const x of fm.none || []) lines.push(`No tienes nada parecido a su ${SLOTS_LONG[x]}.`);
     for (const x of fm.skip || []) lines.push(`Su ${SLOTS_LONG[x]} hoy no te hace falta.`);
   }
+  const ws = wholeSet(L.look);
+  if (ws) lines.push(ws[1].tk === 'chandal' ? 'Llevas el chándal entero, arriba y abajo a juego.' : `Llevas el conjunto entero: ${ws[0].nombre} y ${ws[1].nombre}.`);
   const rm = L.meta && L.meta.removable && byId(L.look[L.meta.removable.slot]);
   if (rm) lines.push(`${rm.nombre} ${L.meta.removable.when}: después, en la mano o en la mochila.`);
   lines.push(...P.msgs);
@@ -780,7 +803,21 @@ function openItem(id) { itemId = id; renderItem(); openSheet('s-item'); $('#s-it
 function pairsFor(it) {
   const ctx = { occ: 'diario', likes: likeCount() };
   if (it.hueco === 'interior') return [];
-  return items().filter(o => o.hueco !== it.hueco && o.hueco !== 'interior' && o.estado !== 'lavando').map(o => [o, score({ [it.hueco]: it.id, [o.hueco]: o.id }, ctx) + (o.tipo === it.tipo ? 1 : 0)]).sort((a, z) => z[1] - a[1]).slice(0, 8).map(x => x[0]);
+  const m = setMate(it);
+  return items().filter(o => o.hueco !== it.hueco && o.hueco !== 'interior' && o.estado !== 'lavando').map(o => [o, (m && o.id === m.id ? 99 : 0) + score({ [it.hueco]: it.id, [o.hueco]: o.id }, ctx) + (o.tipo === it.tipo ? 1 : 0)]).sort((a, z) => z[1] - a[1]).slice(0, 8).map(x => x[0]);
+}
+function setOptions(it) {
+  const other = it.hueco === 'abajo' ? SET_TOP : ['abajo'], cur = setMate(it);
+  const list = items().filter(o => o.id !== it.id && other.includes(o.hueco)).sort((a, z) => other.indexOf(a.hueco) - other.indexOf(z.hueco) || (a.nombre || '').localeCompare(z.nombre || ''));
+  return `<option value=""${!cur ? ' selected' : ''}>No es de un conjunto</option>` + list.map(o => `<option value="${o.id}"${cur && cur.id === o.id ? ' selected' : ''}>${esc(o.nombre || (TYPES[o.tk] || {}).label || 'Prenda')}</option>`).join('');
+}
+function linkSet(it, otherId) {
+  const now = Date.now(), o = otherId ? byId(otherId) : null;
+  const unlink = x => { if (!x || !x.conj) return; const m = setMate(x); x.conj = null; x.u = now; if (m) { m.conj = null; m.u = now; } };
+  unlink(it); unlink(o);
+  if (o) { const c = 'c' + now.toString(36) + Math.random().toString(36).slice(2, 6); it.conj = c; o.conj = c; o.u = now; }
+  it.u = now; touch(); ensureLook();
+  toast(o ? `Conjunto con ${o.nombre || 'esa prenda'}` : 'Ya no va en conjunto');
 }
 function renderItem(soft) {
   const it = byId(itemId); if (!it) { closeSheet('s-item'); return; }
@@ -795,6 +832,7 @@ function renderItem(soft) {
     <div class="row"><label for="f-nombre">Nombre</label><input id="f-nombre" data-k="nombre" value="${esc(it.nombre)}"></div>
     ${pickRow('f-tk', 'Prenda', 'tk', typeOptions(it.tk), TYPES[it.tk] ? TYPES[it.tk].label : 'Elige')}
     ${it.hueco === 'interior' ? '' : pickRow('f-tipo', 'Para', 'tipo', opt(TIPOS, it.tipo), TIPOS[it.tipo] || 'Diario')}
+    ${canSet(it) ? pickRow('f-conj', 'Conjunto con', 'conj', setOptions(it), (setMate(it) || {}).nombre || 'Nada') : ''}
   </div>
   <div class="gt">Color</div>${swatches(it.color, 'itemSw')}
   <details class="more"><summary>Más detalles${CHEV}</summary>${detailFields(it)}</details>
@@ -805,6 +843,7 @@ let editT;
 $('#itemBody').addEventListener('input', e => {
   const el = e.target.closest('[data-k]'); if (!el) return;
   const it = byId(itemId); if (!it) return;
+  if (el.dataset.k === 'conj') { linkSet(it, el.value); renderItem(); return; }
   const [k, v] = readField(el); it[k] = v;
   if (k === 'tk') { it.hueco = TYPES[v].hueco; it.familia = famFor(it); }
   it.u = Date.now(); clearTimeout(editT); editT = setTimeout(() => { touch(); if (k === 'tk') renderItem(); if (k === 'nombre') $('#itemTitle').textContent = it.nombre || 'Prenda'; }, k === 'nombre' || k === 'corte' ? 500 : 50);
@@ -826,6 +865,7 @@ $('#itemBody').addEventListener('click', async e => {
   if (e.target.closest('#btnDel')) {
     const r = await ask('Se borra la prenda y su foto, también de la nube. No se puede deshacer.', [{ label: 'Borrar prenda', v: 1, bad: true }]);
     if (!r) return;
+    { const m = setMate(it); if (m) { m.conj = null; m.u = Date.now(); } }
     delete D.items[it.id]; D.del['items:' + it.id] = Date.now();
     if (it.foto) { L.upQ = L.upQ.filter(x => x !== it.foto); L.delQ.push(it.foto); idb.del(it.foto).catch(() => { }); }
     for (const s in L.locked) if (L.locked[s] === it.id) delete L.locked[s];
@@ -1221,7 +1261,7 @@ function shareSnap(look, P) {
   const slots = {};
   for (const [s, id] of Object.entries(look || {})) {
     const i = byId(id); if (!i || i.hueco === 'interior') continue;
-    slots[s] = { id: i.id, nombre: i.nombre, tk: i.tk, hueco: i.hueco, color: i.color || '', hex: i.hex || '', familia: i.familia || '', claridad: +i.claridad || .5, foto: i.foto, par: !!i.par };
+    slots[s] = { id: i.id, nombre: i.nombre, tk: i.tk, hueco: i.hueco, color: i.color || '', hex: i.hex || '', familia: i.familia || '', claridad: +i.claridad || .5, foto: i.foto, par: !!i.par, conj: i.conj || '' };
   }
   return { v: 1, slots, temp: P.show, banda: P.base.id, ocasion: L.occ };
 }
@@ -1351,7 +1391,7 @@ function renderProfile() {
 }
 
 /* Montar uno parecido con tu ropa: mismo tipo de prenda y el color más cercano */
-const SIMG = { capucha: 'sud', sudadera: 'sud', jersey: 'jer', cremallera: 'jer', cardigan: 'jer', sobrecamisa: 'chq', vaquera: 'chq', varsity: 'chq', cortavientos: 'chq', camiseta: 'cam', polo: 'cam', tirantes: 'cam', tecnica: 'cam', mangalarga: 'ml', camisa: 'ml', vaquero: 'pan', cargo: 'pan', pantalon: 'pan', pinzas: 'pan', chandal: 'dep', mallas: 'dep', corto: 'cor', cortodep: 'cor', zapatillas: 'zap', running: 'zap', plumifero: 'abr', parka: 'abr', abrigo: 'abr', cazadora: 'caz', bomber: 'caz', cuero: 'caz', gorra: 'cab', gorro: 'cab' };
+const SIMG = { capucha: 'sud', sudadera: 'sud', jersey: 'jer', cremallera: 'jer', cardigan: 'jer', sobrecamisa: 'chq', chandaltop: 'chq', vaquera: 'chq', varsity: 'chq', cortavientos: 'chq', camiseta: 'cam', polo: 'cam', tirantes: 'cam', tecnica: 'cam', mangalarga: 'ml', camisa: 'ml', vaquero: 'pan', cargo: 'pan', pantalon: 'pan', pinzas: 'pan', chandal: 'dep', mallas: 'dep', corto: 'cor', cortodep: 'cor', zapatillas: 'zap', running: 'zap', plumifero: 'abr', parka: 'abr', abrigo: 'abr', cazadora: 'caz', bomber: 'caz', cuero: 'caz', gorra: 'cab', gorro: 'cab' };
 function simScore(m, t) {
   let sc = m.tk === t.tk ? 5 : SIMG[m.tk] && SIMG[m.tk] === SIMG[t.tk] ? 2.5 : 0;
   const a = hexLab(m.hex), b = hexLab(t.hex), dE = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -1369,6 +1409,17 @@ function similarTo(u, slots) {
     const u2 = used(), pool = mine.filter(i => (i.hueco === s || i.hueco === t.hueco) && !u2.has(i.id) && !(P.noJacket && s !== 'abrigo' && i.hueco === 'abrigo'));
     if (!pool.length) { none.push(s); continue; }
     look[s] = pool.map(i => [i.id, simScore(i, t)]).sort((a, z) => z[1] - a[1])[0][0];
+  }
+  // Si tu amigo lleva un conjunto entero y tú tienes uno parecido, te lo pone entero
+  const tb = slots.abajo, ts = tb && tb.conj ? SET_TOP.find(x => slots[x] && slots[x].conj === tb.conj && (x in P.need || x in P.opt)) : null;
+  if (ts) {
+    const cur = (look[ts] ? simScore(byId(look[ts]), slots[ts]) : 0) + (look.abajo ? simScore(byId(look.abajo), tb) : 0);
+    let best = null, bs = cur - 1.5;
+    for (const b of mine.filter(i => i.hueco === 'abajo' && i.conj)) {
+      const t = setMate(b); if (!t || !urls.has(t.foto) || t.estado === 'lavando' || !(t.hueco === ts || t.hueco === slots[ts].hueco)) continue;
+      const sc = simScore(t, slots[ts]) + simScore(b, tb); if (sc > bs) { bs = sc; best = [t, b]; }
+    }
+    if (best) { for (const x of Object.keys(look)) if (look[x] === best[0].id || look[x] === best[1].id) delete look[x]; look[ts] = best[0].id; look.abajo = best[1].id; }
   }
   for (const s in P.need) if (!look[s]) {
     const u2 = used(), l = candidates(s, P.need[s], L.occ, P).filter(i => !u2.has(i.id));
