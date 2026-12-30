@@ -233,6 +233,14 @@ h2{font:600 22px/28px var(--display);letter-spacing:.016em;margin:8px 0 4px;text
     <div class="seg" id="favSeg" style="margin-bottom:22px"><button data-v="looks">Looks</button><button data-v="hist">Historial</button></div>
     <div class="grid" id="favGrid"></div>
   </section>
+
+  <section id="v-amigos" data-view hidden>
+    <div class="top">
+      <div><div class="date" id="frSub">Tus colegas</div><h1>Amigos</h1></div>
+      <button class="avatar addf press" id="btnAddFriend" aria-label="Añadir amigos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="8.5" r="3.5"/><path d="M3.5 19.5c.6-3.4 3.2-5.3 6.5-5.3s5.9 1.9 6.5 5.3M18.5 6.5v6M15.5 9.5h6"/></svg></button>
+    </div>
+    <div id="frBody"></div>
+  </section>
 </main>
 
 <style>
@@ -386,12 +394,75 @@ h2{font:600 22px/28px var(--display);letter-spacing:.016em;margin:8px 0 4px;text
 .steps3 li{display:flex;align-items:center;gap:14px;background:var(--fill);border-radius:16px;padding:15px 16px;font-size:17px}
 .steps3 b{width:28px;height:28px;border-radius:14px;background:var(--btn);color:var(--btnInk);display:grid;place-items:center;font-size:15px;flex:none}
 .steps3 svg{width:20px;height:20px;color:var(--ink);vertical-align:-4px;margin:0 2px}
+
+/* Amigos */
+.avatar.addf{background:var(--fill);color:var(--ink);display:grid;place-items:center}
+.avatar.addf svg{width:21px;height:21px}
+.tabs a{position:relative}
+.tabs a.dot::after{content:"";position:absolute;top:7px;left:calc(50% + 8px);width:9px;height:9px;border-radius:5px;background:var(--ink);box-shadow:0 0 0 2px var(--glassSolid,var(--paper))}
+.ava{width:40px;height:40px;border-radius:50%;background:linear-gradient(180deg,#A5A5AA,#86868B);color:#fff;font:600 17px/40px var(--display);text-align:center;flex:none}
+.ava.big{width:60px;height:60px;font-size:26px;line-height:60px}
+.gt.first{margin-top:4px}
+.frrow{justify-content:flex-start;min-height:62px;gap:12px}
+.frrow+.frrow::before{left:68px}
+.frrow .nm{flex:1 1 auto;min-width:0;font-size:17px;font-weight:600;letter-spacing:-.022em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.frrow .ava,.row.frrow .val,.row.frrow .chev{flex:none}
+.row.frrow .nm{flex:1 1 auto}
+.row .switch{flex:none;width:51px;padding:0}
+.pillbtn{height:32px;padding:0 15px;border-radius:16px;background:var(--fill2);font-size:15px;font-weight:600;letter-spacing:-.016em;flex:none;white-space:nowrap}
+.pillbtn.on{background:var(--btn);color:var(--btnInk)}
+.xs{width:32px;height:32px;border-radius:16px;background:var(--fill2);display:grid;place-items:center;flex:none;color:var(--graphite)}
+.xs svg{width:12px;height:12px}
+.mine{display:grid;grid-template-columns:64px minmax(0,1fr) 8px;align-items:center;gap:14px;width:100%;text-align:left;background:var(--fill);border-radius:22px;padding:10px 18px 10px 10px;margin:2px 0 30px}
+.mine .stage.mini{width:64px;border-radius:14px}
+.mine .stage.mini .pc img{filter:none}
+.mine b{display:block;font-size:17px;font-weight:600;letter-spacing:-.022em}
+.mine span{display:block;font-size:13px;line-height:18px;color:var(--graphite);margin-top:2px}
+.mine .mi{width:64px;height:64px;border-radius:14px;background:var(--paper);display:grid;place-items:center;color:var(--ink)}
+.mine .mi svg{width:24px;height:24px}
+.mine .chev,.fhead .chev{width:8px;height:14px;color:var(--mist)}
+.fcard{margin:0 0 34px}
+.fhead{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:48px}
+.fhead .who{flex:1;min-width:0}
+.fhead b{display:block;font-size:17px;font-weight:600;letter-spacing:-.022em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fhead small{display:block;font-size:13px;line-height:18px;color:var(--graphite);margin-top:1px}
+button.stage{display:block;width:100%;padding:0;text-align:left}
+.fcard .stage{margin:12px 0}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}
+.like{min-width:52px;padding:0 18px;font-variant-numeric:tabular-nums}
+.like svg{width:21px;height:21px;flex:none}
+.like[aria-pressed=true]{background:var(--btn);color:var(--btnInk)}
+.like span:empty{display:none}
+.frfoot{text-align:center;margin:-8px 0 0}
+.frsearch{margin:14px 16px 0}
+.frq label{font-size:17px;color:var(--graphite)}
+.frq input{text-align:left;color:var(--ink);padding-left:0}
+.frq input::placeholder{color:var(--mist)}
+#frRes .group{margin-top:12px}
+.ptop{display:flex;align-items:center;gap:14px;margin:2px 0 4px}
+.ptop b{display:block;font:600 22px/28px var(--display);letter-spacing:.016em;overflow-wrap:anywhere}
+.ptop span{display:block;font-size:15px;line-height:20px;color:var(--graphite);letter-spacing:-.016em}
+.pwhen{margin:10px 2px 0}
+.nolook{margin:22px 0 0;font-size:15px;line-height:20px;color:var(--graphite);letter-spacing:-.016em;text-align:center}
+.ptabs{margin:30px 0 22px}
+.lockcard{background:var(--fill);border-radius:22px;padding:24px 22px;text-align:center;margin-top:28px}
+.lockcard svg{width:26px;height:26px;color:var(--ink)}
+.lockcard b{display:block;font-size:17px;font-weight:600;letter-spacing:-.022em;margin-top:8px}
+.lockcard span{display:block;font-size:15px;line-height:20px;color:var(--graphite);margin-top:4px;letter-spacing:-.016em}
+.pbye{margin-top:34px}
+.frwait{display:grid;gap:14px;margin-top:6px}
+.frwait i{display:block;height:62px;border-radius:14px;background:var(--fill);animation:frpulse 1.2s ease-in-out infinite alternate}
+.frwait i+i{height:260px;border-radius:32px;animation-delay:.2s}
+@keyframes frpulse{to{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.frwait i{animation:none}}
+@media (prefers-color-scheme:dark){.sheet .lockcard{background:#2C2C2E}.sheet .pillbtn:not(.on),.sheet .xs{background:#3A3A3C}.mine .mi{background:#2C2C2E}}
 </style>
 <nav class="tabs" aria-label="Secciones">
   <div class="bar">
     <a href="#hoy" data-tab="hoy"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="13" cy="13" r="4.5"/><path d="M13 3v2.5M13 20.5V23M3 13h2.5M20.5 13H23M5.9 5.9l1.8 1.8M18.3 18.3l1.8 1.8M5.9 20.1l1.8-1.8M18.3 7.7l1.8-1.8"/></svg>Hoy</a>
     <a href="#armario" data-tab="armario"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8.2a2.2 2.2 0 1 0-2.2-2.2M13 8.2v1.6L3.6 16.6a1.3 1.3 0 0 0 .8 2.4h17.2a1.3 1.3 0 0 0 .8-2.4L13 9.8"/></svg>Armario</a>
     <a href="#favoritos" data-tab="favoritos"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M13 21.5s-8-5-8-11.2a4.5 4.5 0 0 1 8-2.9 4.5 4.5 0 0 1 8 2.9c0 6.2-8 11.2-8 11.2z"/></svg>Favoritos</a>
+    <a href="#amigos" data-tab="amigos"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="9" r="3.6"/><path d="M3.6 20.6c.6-3.6 3.1-5.7 6.4-5.7s5.8 2.1 6.4 5.7"/><path d="M16.3 5.6a3.5 3.5 0 0 1 0 6.8M18.7 15.2c2.1.7 3.5 2.5 3.9 5.4"/></svg>Amigos</a>
   </div>
   <button class="plus press" id="tabAdd" aria-label="Añadir prendas"><svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 5.5v15M5.5 13h15"/></svg></button>
 </nav>
@@ -422,6 +493,11 @@ h2{font:600 22px/28px var(--display);letter-spacing:.016em;margin:8px 0 4px;text
     <div class="row"><label for="citySearch">Buscar ciudad</label><input id="citySearch" placeholder="Madrid" autocomplete="off" autocapitalize="words"></div>
   </div>
   <div class="group cities" id="cityList"></div>
+  <div class="gt">Amigos</div>
+  <div class="group">
+    <div class="row"><label for="privSw">Ocultar mi armario</label><input type="checkbox" id="privSw" class="switch" role="switch"></div>
+  </div>
+  <p class="foot" style="margin:8px 16px 0">Tus amigos solo verán el look que marques con ✓ en Hoy. La ropa de debajo nunca se enseña.</p>
   <div class="gt">Cuenta</div>
   <div class="group">
     <div class="row"><span class="lab">Usuario</span><span class="val" id="setUser"></span></div>
@@ -431,6 +507,21 @@ h2{font:600 22px/28px var(--display);letter-spacing:.016em;margin:8px 0 4px;text
   </div>
   <p class="foot" id="syncState" style="margin:10px 16px 0"></p>
   <p class="foot center" id="version" style="margin-top:24px"></p>
+</div>
+
+<div class="sheet tall" id="s-friend" role="dialog" aria-modal="true" aria-label="Perfil de tu amigo">
+  <div class="grab"></div>
+  <div class="sh"><button class="xb" data-close aria-label="Cerrar"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg></button><div class="tt"><b id="frTitle"></b></div><span></span></div>
+  <div id="frProf"></div>
+</div>
+
+<div class="sheet tall" id="s-addf" role="dialog" aria-modal="true" aria-labelledby="addfTitle">
+  <div class="grab"></div>
+  <div class="sh"><button class="xb" data-close aria-label="Cerrar"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg></button><div class="tt"><b id="addfTitle">Añadir amigos</b></div><span></span></div>
+  <div class="group"><div class="row frq"><label for="frQ">@</label><input id="frQ" placeholder="usuario de tu amigo" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" inputmode="text"></div></div>
+  <div id="frRes"></div>
+  <p class="foot" id="frMe" style="margin:12px 16px 0"></p>
+  <div id="frOut"></div>
 </div>
 
 <div class="sheet" id="s-pin" role="dialog" aria-modal="true"><div class="grab"></div><div class="sh"><button class="xb" data-close aria-label="Cerrar"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2.5 2.5l9 9M11.5 2.5l-9 9"/></svg></button><div class="tt"></div><span></span></div><div id="pinBody"></div></div>

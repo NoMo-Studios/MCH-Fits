@@ -1,7 +1,7 @@
 // MCH Fits · tu armario y el look de cada día.
-import { fileToCanvas, aiCut, basicCut, plain, encode, colorOf, denimWord, COLORS } from './cut.js';
+import { fileToCanvas, aiCut, basicCut, plain, encode, colorOf, denimWord, COLORS, hexLab } from './cut.js';
 
-const VERSION = '1.5.1';
+const VERSION = '1.6';
 const SB = 'https://snjrscclpttlbzrlfzzx.supabase.co';
 const PK = 'sb_publishable_3jfcXLyycQ45nJuRi_wlEA_l9_4eAx-';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNuanJzY2NscHR0bGJ6cmxmenp4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MDg5NzcsImV4cCI6MjExNDE4NDk3N30.e58Pzm4r4VOeIG7FR2joqmwUDgIrQk52RZiAV63vx1I';
@@ -53,7 +53,7 @@ const ORDER = ['abajo', 'calzado', 'abrigo', 'capa', 'arriba', 'accesorio'];
 const empty = () => ({ items: {}, favs: {}, hist: {}, del: {}, set: { cal: 'normal', u: 0 } });
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 let D = Object.assign(empty(), read('fits.data') || {});
-let L = Object.assign({ key: null, user: null, rev: 0, dirty: false, upQ: [], delQ: [], loc: null, wx: null, wxAt: 0, day: '', sel: null, manual: null, occ: 'diario', look: {}, locked: {}, savedAt: 0, meta: null, hours: null, hoursDay: '', hoursDef: null, noJacketDay: '' }, read('fits.local') || {});
+let L = Object.assign({ key: null, user: null, rev: 0, dirty: false, upQ: [], delQ: [], loc: null, wx: null, wxAt: 0, day: '', sel: null, manual: null, occ: 'diario', look: {}, locked: {}, savedAt: 0, meta: null, hours: null, hoursDay: '', hoursDef: null, noJacketDay: '', fr: null, frAt: 0, frDay: '', priv: false, sharePend: null }, read('fits.local') || {});
 function saveLocal() { try { localStorage.setItem('fits.data', JSON.stringify(D)); localStorage.setItem('fits.local', JSON.stringify(L)); } catch (e) { } }
 const items = () => Object.values(D.items);
 const byId = id => D.items[id];
@@ -114,6 +114,8 @@ async function sync() {
       D = merge(D, JSON.parse(r.data || '{}')); L.rev = r.rev; saveLocal();
       await loadPhotos(); renderAll(); fetchMissing();
     }
+    // El look marcado con ✓ se comparte cuando sus fotos ya están en la nube
+    if (L.sharePend && !L.upQ.length) try { const sp = L.sharePend; await rpc('fits_share', { p_key: L.key, p_day: sp.day, p_look: sp.look }); if (L.sharePend === sp) L.sharePend = null; saveLocal(); if (view === 'amigos') loadFriends(true); } catch (e) { }
   } catch (e) { if (e.code === 'nokey') return lost(); }
   finally { syncing = false; renderSync(); if (again) { again = false; setTimeout(sync, 400); } }
 }
@@ -406,10 +408,10 @@ function layout(look) {
 }
 const pct = (v, t) => (v / t * 100).toFixed(2) + '%';
 const LOCK = '<span class="lockdot"><svg viewBox="0 0 14 14" fill="currentColor"><rect x="2.5" y="6" width="9" height="6.5" rx="1.6"/><path d="M4.5 6V4.5a2.5 2.5 0 0 1 5 0V6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>';
-function stageHTML(look, { interactive = false, need = null } = {}) {
+function stageHTML(look, { interactive = false, need = null, get = byId } = {}) {
   const P = layout(look); let h = '';
   for (const s of ORDER) {
-    const it = byId(look[s]);
+    const it = get(look[s]);
     if (!it) {
       if (interactive && need && s in need) {
         const p = P[s] || [46, 30, 196, 0]; const sz = s === 'calzado' ? 192 : p[2] * .8;
@@ -421,7 +423,7 @@ function stageHTML(look, { interactive = false, need = null } = {}) {
     const attrs = interactive ? `role="button" tabindex="0" aria-label="${esc(it.nombre)}" data-slot="${s}"${selSlot === s ? ' data-sel' : ''}` : 'aria-hidden="true"';
     const lock = (interactive && L.locked[s] === it.id ? LOCK : '') + (interactive && L.meta && L.meta.removable && L.meta.removable.slot === s ? `<span class="tag">${esc(L.meta.removable.label)}</span>` : '');
     const u = img(it.foto);
-    const piece = (xx, yy, zz, cls, lk) => `<div class="pc${cls}" ${attrs} style="left:${pct(xx, 390)};top:${pct(yy, 488)};width:${pct(zz, 390)};transform:rotate(${r}deg)">${u ? `<img src="${u}" alt="">` : '<span class="ghost"></span>'}${lk}</div>`;
+    const piece = (xx, yy, zz, cls, lk) => `<div class="pc${cls}" ${attrs} style="left:${pct(xx, 390)};top:${pct(yy, 488)};width:${pct(zz, 390)};transform:rotate(${r}deg)">${u ? `<img src="${u}" alt="">` : fMiss.has(it.foto) ? '' : '<span class="ghost"></span>'}${lk}</div>`;
     if (s === 'calzado') h += it.par ? piece(105, 360, 180, '', lock) : piece(x, y, z, '', lock) + piece(x + z, y, z, ' flip', '');
     else h += piece(x, y, z, '', lock);
   }
@@ -565,6 +567,12 @@ function renderHoy() {
   $('#btnWear').setAttribute('aria-pressed', !!worn);
   const missing = Object.keys(P.need).filter(s => !byId(L.look[s]));
   const lines = [];
+  const fm = L.meta && L.meta.from;
+  if (fm && fm.k === keyOf(L.look)) {
+    lines.push(`Parecido al look de @${fm.u}.`);
+    for (const x of fm.none || []) lines.push(`No tienes nada parecido a su ${SLOTS_LONG[x]}.`);
+    for (const x of fm.skip || []) lines.push(`Su ${SLOTS_LONG[x]} hoy no te hace falta.`);
+  }
   const rm = L.meta && L.meta.removable && byId(L.look[L.meta.removable.slot]);
   if (rm) lines.push(`${rm.nombre} ${L.meta.removable.when}: después, en la mano o en la mochila.`);
   lines.push(...P.msgs);
@@ -574,7 +582,7 @@ function renderHoy() {
 }
 const cap = t => t ? t[0].toUpperCase() + t.slice(1) : '';
 const itemSub = i => cap(i.color) || (TYPES[i.tk] ? TYPES[i.tk].label : '');
-const picOf = (i, cls) => img(i.foto) ? `<img src="${img(i.foto)}" alt="${esc(i.nombre || '')}"${cls === 'lazy' ? ' loading="lazy"' : ''}>` : (i.foto ? '<span class="ghost"></span>' : (FLAT[i.tk] ? flatSVG(i.tk, i.hex) : NOIMG));
+const picOf = (i, cls) => img(i.foto) ? `<img src="${img(i.foto)}" alt="${esc(i.nombre || '')}"${cls === 'lazy' ? ' loading="lazy"' : ''}>` : (i.foto && !fMiss.has(i.foto) ? '<span class="ghost"></span>' : (FLAT[i.tk] ? flatSVG(i.tk, i.hex) : NOIMG));
 const tileHTML = i => `<button class="tile press${i.estado === 'lavando' ? ' wash' : ''}" data-item="${esc(i.id)}"><div class="ph">${picOf(i, 'lazy')}${i.estado === 'lavando' ? '<span class="badge">Lavando</span>' : ''}</div><b>${esc(i.nombre || 'Prenda')}</b><span>${esc(itemSub(i))}</span></button>`;
 let filter = 'todo', favTab = 'looks';
 const oi = h => { const i = ORDER.indexOf(h); return i < 0 ? 99 : i; };
@@ -607,12 +615,13 @@ function renderFavs() {
   }).join('') : `<div class="empty" style="grid-column:1/-1"><b>${favTab === 'looks' ? 'Sin favoritos todavía' : 'Sin historial todavía'}</b>${favTab === 'looks' ? 'Cuando un look te guste, toca el corazón en Hoy.' : 'Toca el check en Hoy cuando te pongas un look y lo apunto aquí.'}</div>`;
 }
 let view = 'hoy';
-function renderAll() { const av = $('#avatarTxt'); if (av) av.textContent = (L.user || '·')[0].toUpperCase(); renderHoy(); if (view === 'armario') renderArmario(); if (view === 'favoritos') renderFavs(); if (openSheets.includes('s-item')) renderItem(true); }
+function renderAll() { const av = $('#avatarTxt'); if (av) av.textContent = (L.user || '·')[0].toUpperCase(); renderHoy(); if (view === 'armario') renderArmario(); if (view === 'favoritos') renderFavs(); if (view === 'amigos') renderAmigos(); if (openSheets.includes('s-item')) renderItem(true); if (openSheets.includes('s-friend')) renderProfile(); }
 function route() {
-  const v = (location.hash || '#hoy').slice(1); view = ['hoy', 'armario', 'favoritos'].includes(v) ? v : 'hoy';
+  const v = (location.hash || '#hoy').slice(1); view = ['hoy', 'armario', 'favoritos', 'amigos'].includes(v) ? v : 'hoy';
   for (const s of $$('[data-view]')) s.hidden = s.id !== 'v-' + view;
   for (const a of $$('[data-tab]')) { if (a.dataset.tab === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   selSlot = null; renderAll(); window.scrollTo(0, 0);
+  if (view === 'amigos') loadFriends();
 }
 addEventListener('hashchange', route);
 
@@ -703,7 +712,8 @@ $('#btnWear').onclick = () => {
   if (!keyOf(L.look)) return; const d = dayKey();
   const P = plan(); const sk = socksFor(L.look, P); D.hist[d] = { id: d, look: { ...L.look }, banda: P.base.id, ocasion: L.occ, temp: P.show, under: P.under, socks: sk ? sk.t : '', u: Date.now() };
   const ks = Object.keys(D.hist).sort(); while (ks.length > 120) delete D.hist[ks.shift()];
-  touch(); toast('Apuntado: hoy llevas este look'); renderHoy();
+  L.sharePend = { day: d, look: shareSnap(L.look, P) };
+  touch(); toast(L.fr && L.fr.friends && L.fr.friends.length ? 'Apuntado. Tus amigos ya lo ven' : 'Apuntado: hoy llevas este look'); renderHoy();
 };
 $('#btnAjustes').onclick = () => { renderSettings(); openSheet('s-set'); };
 
@@ -976,6 +986,7 @@ function renderSettings() {
   for (const x of $$('#calSeg button')) x.setAttribute('aria-pressed', x.dataset.v === D.set.cal);
   $('#setLoc').textContent = L.loc ? (L.loc.city || 'Tu zona') : 'Sin elegir';
   $('#version').textContent = 'MCH Fits ' + VERSION;
+  $('#privSw').checked = !!L.priv;
   renderSync();
 }
 $('#calSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; D.set = { ...D.set, cal: b.dataset.v, u: Date.now() }; touch(); renderSettings(); ensureLook(); renderHoy(); };
@@ -1019,7 +1030,7 @@ async function wipeLocal() {
   D = empty(); const keep = { key: randKey() }; L = Object.assign({ key: null, user: null, rev: 0, dirty: false, upQ: [], delQ: [], loc: L.loc, wx: L.wx, wxAt: L.wxAt, day: dayKey(), sel: null, manual: null, occ: 'diario', look: {}, locked: {}, savedAt: 0 }, keep);
   saveLocal();
 }
-addEventListener('online', () => { renderSync(); sync(); fetchMissing(); });
+addEventListener('online', () => { renderSync(); sync(); fetchMissing(); loadFriends(true); });
 addEventListener('offline', renderSync);
 
 /* ================= PIN: teclado propio, como el de desbloqueo del iPhone ================= */
@@ -1187,14 +1198,287 @@ async function enterApp(fresh) {
   if (fresh) await pull();
   await loadPhotos(); ensureLook(); route();
   if (!fresh) pull();
-  refreshWeather(); silentRelocate();
+  refreshWeather(); silentRelocate(); renderBadge(); loadFriends(true); pruneFriendPhotos();
 }
+
+/* ================= Amigos ================= */
+// Las prendas de los amigos llevan delante "f:usuario:" para no mezclarse nunca con las tuyas
+const FRI = new Map(), PROF = new Map(), fMiss = new Set();
+const fid = (u, id) => id ? 'f:' + u + ':' + id : null;
+const getF = id => FRI.get(id);
+let FC = read('fits.fc') || {}, frBusy = false, frErr = false, prof = null, frQ = '', frRes = null, frT, reT;
+const HEART = on => `<svg viewBox="0 0 24 24" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`;
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const LOCKI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.6"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
+const XS = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg>';
+const ava = (u, cls = '') => `<span class="ava${cls}" aria-hidden="true">${esc((u || '?')[0].toUpperCase())}</span>`;
+const hhmm = t => { const d = new Date(t); return isNaN(d) ? '' : d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const people = l => l.length === 1 ? `A @${l[0]} le gusta` : l.length === 2 ? `A @${l[0]} y @${l[1]} les gusta` : `A @${l[0]} y ${l.length - 1} más les gusta`;
+const frToday = () => L.fr && L.frDay === dayKey() ? L.fr : L.fr ? { ...L.fr, friends: (L.fr.friends || []).map(f => ({ ...f, look: null, likes: 0, liked: false })), mine: null, mylikes: [] } : null;
+
+// Lo que ven tus amigos: solo lo de encima, nunca la ropa de debajo
+function shareSnap(look, P) {
+  const slots = {};
+  for (const [s, id] of Object.entries(look || {})) {
+    const i = byId(id); if (!i || i.hueco === 'interior') continue;
+    slots[s] = { id: i.id, nombre: i.nombre, tk: i.tk, hueco: i.hueco, color: i.color || '', hex: i.hex || '', familia: i.familia || '', claridad: +i.claridad || .5, foto: i.foto, par: !!i.par };
+  }
+  return { v: 1, slots, temp: P.show, banda: P.base.id, ocasion: L.occ };
+}
+function normF(u, i) { const n = { ...i, id: fid(u, i.id), raw: i.id, foto: fid(u, i.foto), estado: 'ok' }; FRI.set(n.id, n); return n; }
+function sharedLook(u, sh) { const look = {}; for (const [s, i] of Object.entries((sh && sh.slots) || {})) if (ORDER.includes(s)) look[s] = normF(u, i).id; return look; }
+
+/* Fotos de los amigos: en el móvil (IndexedDB) para no gastar datos cada vez */
+function reFr() { cancelAnimationFrame(reT); reT = requestAnimationFrame(() => { if (view === 'amigos') renderAmigos(); if (openSheets.includes('s-friend')) renderProfile(); }); }
+async function friendPhotos(u, raw) {
+  const want = [...new Set(raw.filter(Boolean))].filter(id => !urls.has(fid(u, id)) && !fMiss.has(fid(u, id)));
+  if (!want.length) return;
+  const net = [];
+  for (const id of want) { const k = fid(u, id); const b = await idb.get(k).catch(() => null); if (b) { urls.set(k, URL.createObjectURL(b)); FC[k] = Date.now(); } else net.push(id); }
+  if (net.length < want.length) reFr();
+  for (let i = 0; i < net.length && navigator.onLine; i += 6) {
+    const part = net.slice(i, i + 6); let got;
+    try { got = await rpc('fits_friend_photos', { p_key: L.key, p_username: u, p_ids: part }) || []; } catch (e) { break; }
+    const ok = new Set();
+    for (const p of got) { const k = fid(u, p.id), b = fromB64(p.data, p.type); idb.put(k, b).catch(() => { }); urls.set(k, URL.createObjectURL(b)); FC[k] = Date.now(); ok.add(p.id); }
+    for (const id of part) if (!ok.has(id)) fMiss.add(fid(u, id));
+    reFr();
+  }
+  try { localStorage.setItem('fits.fc', JSON.stringify(FC)); } catch (e) { }
+}
+async function pruneFriendPhotos() {
+  const ks = Object.keys(FC).sort((a, z) => FC[z] - FC[a]), old = Date.now() - 30 * 864e5;
+  const drop = ks.filter((k, i) => i >= 400 || FC[k] < old);
+  for (const k of drop) { delete FC[k]; idb.del(k).catch(() => { }); }
+  if (drop.length) try { localStorage.setItem('fits.fc', JSON.stringify(FC)); } catch (e) { }
+}
+
+/* Lista de amigos, solicitudes y quién ha reaccionado a tu look */
+async function loadFriends(force) {
+  if (!L.user || frBusy) return;
+  if (!navigator.onLine || (!force && L.fr && L.frDay === dayKey() && Date.now() - L.frAt < 15000)) { renderBadge(); if (view === 'amigos') renderAmigos(); return; }
+  frBusy = true; let err = null;
+  try {
+    const r = await rpc('fits_friends', { p_key: L.key, p_day: dayKey() });
+    if (r && r.friends) { L.fr = r; L.frAt = Date.now(); L.frDay = dayKey(); if (typeof r.private === 'boolean') L.priv = r.private; saveLocal(); }
+  } catch (e) { err = e; if (e.code === 'nokey') { frBusy = false; return lost(); } }
+  frBusy = false;
+  frErr = err && !L.fr;
+  renderBadge(); if (view === 'amigos') renderAmigos();
+  if (openSheets.includes('s-addf')) renderAddF();
+  for (const f of (L.fr && L.fr.friends) || []) if (f.look && L.frDay === dayKey()) friendPhotos(f.username, Object.values(f.look.slots || {}).map(i => i.foto));
+}
+function renderBadge() { const a = $('[data-tab=amigos]'); if (a) a.classList.toggle('dot', !!(L.fr && L.fr.incoming && L.fr.incoming.length)); }
+
+function cardHTML(f) {
+  const look = sharedLook(f.username, f.look), when = [f.at ? 'A las ' + hhmm(f.at) : '', f.look && Number.isFinite(f.look.temp) ? `con ${f.look.temp}°` : ''].filter(Boolean).join(', ');
+  return `<article class="fcard">
+    <button class="fhead press" data-prof="${esc(f.username)}">${ava(f.username)}<span class="who"><b>${esc(f.username)}</b><small>${esc(when || 'Hoy')}</small></span>${CHEV}</button>
+    <button class="stage" data-prof="${esc(f.username)}" aria-label="Ver lo que lleva ${esc(f.username)}">${stageHTML(look, { get: getF })}</button>
+    <div class="facts"><button class="soft like press" data-like="${esc(f.username)}" aria-pressed="${!!f.liked}" aria-label="Me gusta">${HEART(f.liked)}<span>${f.likes || ''}</span></button><button class="soft press" data-sim="${esc(f.username)}">Montar uno parecido</button></div>
+  </article>`;
+}
+function renderAmigos() {
+  const r = frToday(), box = $('#frBody'); if (!box) return;
+  const n = r && r.friends ? r.friends.length : 0;
+  $('#frSub').textContent = n ? (n === 1 ? '1 amigo' : n + ' amigos') : 'Tus colegas';
+  if (!r) {
+    box.innerHTML = frErr || !navigator.onLine
+      ? `<div class="empty"><b>${navigator.onLine ? 'No se ha podido cargar' : 'Sin conexión'}</b>${navigator.onLine ? 'Prueba otra vez en un momento.' : 'Cuando vuelvas a tener internet verás aquí a tus amigos.'}<div><button class="cta press" data-frretry>Reintentar</button></div></div>`
+      : '<div class="frwait" aria-label="Cargando"><i></i><i></i></div>';
+    return;
+  }
+  let h = '';
+  if (r.incoming && r.incoming.length) h += `<div class="gt first">Te quieren añadir</div><div class="group">${r.incoming.map(u => `<div class="row frrow">${ava(u)}<span class="nm">${esc(u)}</span><button class="pillbtn on press" data-acc="${esc(u)}">Aceptar</button><button class="xs press" data-dec="${esc(u)}" aria-label="Rechazar a ${esc(u)}">${XS}</button></div>`).join('')}</div>`;
+  if (n) {
+    const mine = r.mine && r.mine.look, ml = r.mylikes || [];
+    if (mine) {
+      const look = {}; for (const [s, i] of Object.entries(mine.slots || {})) if (byId(i.id)) look[s] = i.id;
+      h += `<button class="mine press" data-go="hoy"><div class="stage mini">${stageHTML(look)}</div><div><b>Tu look de hoy</b><span>${esc(ml.length ? people(ml) : 'Tus amigos ya lo ven')}</span></div>${CHEV}</button>`;
+    } else if (items().some(i => i.hueco !== 'interior')) h += `<button class="mine press" data-go="hoy"><span class="mi">${CHECK}</span><div><b>Comparte tu look</b><span>Toca ✓ en Hoy y tus amigos verán lo que llevas.</span></div>${CHEV}</button>`;
+    const withLook = r.friends.filter(f => f.look), without = r.friends.filter(f => !f.look);
+    h += withLook.map(cardHTML).join('');
+    if (without.length) h += `<div class="gt${withLook.length ? '' : ' first'}">${withLook.length ? 'Aún sin look hoy' : 'Hoy nadie ha marcado su look'}</div><div class="group">${without.map(f => `<button class="row act frrow press" data-prof="${esc(f.username)}">${ava(f.username)}<span class="nm">${esc(f.username)}</span><span class="val">${f.private ? 'Armario oculto' : 'Ver armario'}</span>${CHEV}</button>`).join('')}</div>`;
+  } else if (!(r.incoming && r.incoming.length)) {
+    h += `<div class="empty"><b>Añade a tus colegas</b>Busca su usuario. Cuando acepten, veréis el look que os ponéis cada día y vuestros armarios.<div><button class="cta press" data-addf>Buscar amigos</button></div></div>`;
+  }
+  if (r.outgoing && r.outgoing.length && n) h += `<p class="foot frfoot">${r.outgoing.length === 1 ? 'Tienes 1 solicitud' : 'Tienes ' + r.outgoing.length + ' solicitudes'} esperando respuesta.</p>`;
+  box.innerHTML = h;
+}
+
+/* Perfil de un amigo */
+async function openFriend(u) {
+  prof = { u, tab: (prof && prof.u === u && prof.tab) || 'armario' };
+  renderProfile(); openSheet('s-friend'); $('#s-friend').scrollTop = 0;
+  try {
+    const d = await rpc('fits_friend', { p_key: L.key, p_username: u, p_day: dayKey() });
+    if (!d || !d.ok) { toast(`@${u} ya no está entre tus amigos`); closeSheet('s-friend'); loadFriends(true); return; }
+    PROF.set(u, d); if (prof && prof.u === u) renderProfile();
+    const its = (d.items || []).slice().sort((a, z) => oi(a.hueco) - oi(z.hueco) || (z.creado || 0) - (a.creado || 0));
+    friendPhotos(u, [...Object.values((d.look && d.look.slots) || {}).map(i => i.foto), ...its.map(i => i.foto)]);
+  } catch (e) { if (prof && prof.u === u && !PROF.has(u)) { $('#frProf').innerHTML = '<div class="empty"><b>Sin conexión</b>Prueba otra vez en un momento.</div>'; } }
+}
+const ftile = i => `<div class="tile"><div class="ph">${picOf(i, 'lazy')}</div><b>${esc(i.nombre || 'Prenda')}</b><span>${esc(itemSub(i))}</span></div>`;
+function renderProfile() {
+  if (!prof) return;
+  const u = prof.u, d = PROF.get(u), f = ((L.fr && L.fr.friends) || []).find(x => x.username === u);
+  $('#frTitle').textContent = '';
+  const box = $('#frProf');
+  const its = d ? (d.items || []).map(i => normF(u, i)) : [];
+  let h = `<div class="ptop">${ava(u, ' big')}<div><b>${esc(u)}</b><span>${d ? (d.private ? 'Armario oculto' : its.length === 1 ? '1 prenda' : its.length + ' prendas') : '&nbsp;'}</span></div></div>`;
+  if (!d) { box.innerHTML = h + '<div class="frwait" aria-label="Cargando"><i></i><i></i></div>'; return; }
+  if (d.look) {
+    const when = [d.at ? 'Se lo ha puesto a las ' + hhmm(d.at) : 'Lo lleva hoy', Number.isFinite(d.look.temp) ? `con ${d.look.temp}°` : ''].filter(Boolean).join(', ');
+    h += `<div class="stage">${stageHTML(sharedLook(u, d.look), { get: getF })}</div>
+      <div class="facts"><button class="soft like press" data-like="${esc(u)}" aria-pressed="${!!d.liked}" aria-label="Me gusta">${HEART(d.liked)}<span>${d.likes || ''}</span></button><button class="soft press" data-sim="${esc(u)}">Montar uno parecido</button></div>
+      <p class="foot pwhen">${esc(when)}.</p>`;
+  } else h += '<p class="nolook">Hoy aún no ha marcado ningún look.</p>';
+  if (d.private) h += `<div class="lockcard">${LOCKI}<b>Armario oculto</b><span>${esc(u)} solo enseña el look que se pone cada día.</span></div>`;
+  else {
+    h += `<div class="seg ptabs" role="group" aria-label="Qué ver"><button data-ptab="armario" aria-pressed="${prof.tab === 'armario'}">Armario</button><button data-ptab="favs" aria-pressed="${prof.tab === 'favs'}">Favoritos</button></div>`;
+    if (prof.tab === 'armario') {
+      const groups = Object.keys(SLOTS).filter(x => x !== 'interior').map(x => [x, its.filter(i => i.hueco === x).sort((a, z) => (z.creado || 0) - (a.creado || 0))]).filter(([, l]) => l.length);
+      h += groups.length ? groups.map(([x, l]) => `<section class="shelfsec"><div class="shelfhead"><h3>${SLOTS_PL[x]}</h3></div><div class="shelf">${l.map(ftile).join('')}</div></section>`).join('') : '<p class="nolook">Todavía no tiene prendas.</p>';
+    } else {
+      const favs = (d.favs || []).map(l => { const o = {}; for (const [s, id] of Object.entries(l || {})) if (FRI.has(fid(u, id))) o[s] = fid(u, id); return o; }).filter(o => Object.keys(o).length);
+      h += favs.length ? `<div class="grid">${favs.map((o, i) => `<button class="tile press" data-pfav="${i}"><div class="stage mini">${stageHTML(o, { get: getF })}</div></button>`).join('')}</div>` : '<p class="nolook">Aún no tiene looks favoritos.</p>';
+      prof.favs = favs;
+    }
+  }
+  h += `<div class="group pbye"><button class="row act press" data-unf="${esc(u)}"><span style="color:var(--danger)">Quitar de amigos</span></button></div>`;
+  box.innerHTML = h;
+  if (f && d) { f.liked = d.liked; f.likes = d.likes; }
+}
+
+/* Montar uno parecido con tu ropa: mismo tipo de prenda y el color más cercano */
+const SIMG = { capucha: 'sud', sudadera: 'sud', jersey: 'jer', cremallera: 'jer', cardigan: 'jer', sobrecamisa: 'chq', vaquera: 'chq', varsity: 'chq', cortavientos: 'chq', camiseta: 'cam', polo: 'cam', tirantes: 'cam', tecnica: 'cam', mangalarga: 'ml', camisa: 'ml', vaquero: 'pan', cargo: 'pan', pantalon: 'pan', pinzas: 'pan', chandal: 'dep', mallas: 'dep', corto: 'cor', cortodep: 'cor', zapatillas: 'zap', running: 'zap', plumifero: 'abr', parka: 'abr', abrigo: 'abr', cazadora: 'caz', bomber: 'caz', cuero: 'caz', gorra: 'cab', gorro: 'cab' };
+function simScore(m, t) {
+  let sc = m.tk === t.tk ? 5 : SIMG[m.tk] && SIMG[m.tk] === SIMG[t.tk] ? 2.5 : 0;
+  const a = hexLab(m.hex), b = hexLab(t.hex), dE = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  sc += Math.max(0, 4 - dE / 12) + (m.color && m.color === t.color ? 1.5 : 0) + ((m.familia || 'neutro') === (t.familia || 'neutro') ? 1 : 0);
+  return sc;
+}
+function similarTo(u, slots) {
+  const P = plan(), ctx = ctxNow(P), look = {}, none = [], skip = [];
+  const mine = items().filter(i => i.estado !== 'lavando' && i.hueco !== 'interior' && urls.has(i.foto));
+  if (!mine.length) { toast('Añade tu ropa y te monto uno parecido'); return; }
+  const used = () => new Set(Object.values(look));
+  for (const s of ORDER) {
+    const t = slots[s]; if (!t) continue;
+    if (!(s in P.need) && !(s in P.opt)) { skip.push(s); continue; }
+    const u2 = used(), pool = mine.filter(i => (i.hueco === s || i.hueco === t.hueco) && !u2.has(i.id) && !(P.noJacket && s !== 'abrigo' && i.hueco === 'abrigo'));
+    if (!pool.length) { none.push(s); continue; }
+    look[s] = pool.map(i => [i.id, simScore(i, t)]).sort((a, z) => z[1] - a[1])[0][0];
+  }
+  for (const s in P.need) if (!look[s]) {
+    const u2 = used(), l = candidates(s, P.need[s], L.occ, P).filter(i => !u2.has(i.id));
+    if (l.length) look[s] = l.map(i => [i.id, score({ ...look, [s]: i.id }, ctx)]).sort((a, z) => z[1] - a[1])[0][0];
+  }
+  if (!keyOf(look)) { toast('No tienes prendas parecidas todavía'); return; }
+  L.look = look; L.locked = {}; cyc = {}; selSlot = null;
+  L.meta = { key: planKey(P), removable: P.removable && look.abrigo ? { slot: 'abrigo', label: P.removable.label, when: P.removable.when } : null, from: { u, k: keyOf(look), none, skip } };
+  saveLocal();
+  for (const id of [...openSheets]) closeSheet(id, true);
+  if (location.hash === '#hoy') route(); else location.hash = 'hoy';
+  toast(`Look parecido al de @${u}`);
+}
+
+/* Me gusta: se ve al momento y se guarda en la nube */
+async function toggleLike(u) {
+  const f = ((L.fr && L.fr.friends) || []).find(x => x.username === u), d = PROF.get(u), o = f || d; if (!o) return;
+  const on = !o.liked, before = [f, d].map(x => x && { liked: x.liked, likes: x.likes });
+  for (const x of [f, d]) if (x) { x.liked = on; x.likes = Math.max(0, (+x.likes || 0) + (on ? 1 : -1)); }
+  reFr();
+  try {
+    const r = await rpc('fits_like', { p_key: L.key, p_username: u, p_day: dayKey(), p_on: on });
+    if (!r || !r.ok) throw new Error('nofriend');
+    for (const x of [f, d]) if (x) x.likes = r.likes;
+  } catch (e) { [f, d].forEach((x, i) => { if (x) Object.assign(x, before[i]); }); toast(navigator.onLine ? 'No se ha podido guardar' : 'Sin conexión'); }
+  saveLocal(); reFr();
+}
+
+/* Buscar y añadir amigos */
+function relBtn(u, rel) {
+  if (rel === 'friend') return '<span class="val">Amigos</span>';
+  if (rel === 'sent') return `<button class="pillbtn press" data-cancel="${esc(u)}">Enviada</button>`;
+  if (rel === 'received') return `<button class="pillbtn on press" data-acc="${esc(u)}">Aceptar</button>`;
+  return `<button class="pillbtn on press" data-req="${esc(u)}">Añadir</button>`;
+}
+function renderAddF() {
+  $('#frMe').innerHTML = `Tu usuario es <b>@${esc(L.user || '')}</b>. Pásaselo a tus colegas para que te encuentren.`;
+  const q = frQ.replace(/^@/, '');
+  let h = '';
+  if (q.length >= 2) h = frRes === null ? '<p class="foot frsearch">Buscando…</p>' : frRes.length ? `<div class="group">${frRes.map(x => `<div class="row frrow">${ava(x.username)}<span class="nm">${esc(x.username)}</span>${relBtn(x.username, x.rel)}</div>`).join('')}</div>` : `<p class="foot frsearch">No hay nadie con el usuario «${esc(q)}».</p>`;
+  $('#frRes').innerHTML = h;
+  const shown = new Set(q.length >= 2 && frRes ? frRes.map(x => x.username) : []), out = ((L.fr && L.fr.outgoing) || []).filter(u => !shown.has(u));
+  $('#frOut').innerHTML = out.length ? `<div class="gt">Solicitudes enviadas</div><div class="group">${out.map(u => `<div class="row frrow">${ava(u)}<span class="nm">${esc(u)}</span><button class="pillbtn press" data-cancel="${esc(u)}">Cancelar</button></div>`).join('')}</div>` : '';
+}
+function openAddF() { frQ = ''; frRes = null; $('#frQ').value = ''; renderAddF(); openSheet('s-addf'); setTimeout(() => $('#frQ').focus(), 380); loadFriends(true); }
+$('#frQ').addEventListener('input', e => {
+  frQ = e.target.value.trim().toLowerCase(); clearTimeout(frT); frRes = null; renderAddF();
+  const q = frQ.replace(/^@/, ''); if (q.length < 2) return;
+  frT = setTimeout(async () => {
+    try { const r = await rpc('fits_search', { p_key: L.key, p_q: q }); if (frQ.replace(/^@/, '') === q) { frRes = r || []; renderAddF(); } }
+    catch (e) { if (frQ.replace(/^@/, '') === q) { frRes = []; $('#frRes').innerHTML = `<p class="foot frsearch">${navigator.onLine ? 'No se ha podido buscar. Prueba otra vez.' : 'Sin conexión.'}</p>`; } }
+  }, 260);
+});
+$('#frQ').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+const setRel = (u, rel) => { if (frRes) for (const x of frRes) if (x.username === u) x.rel = rel; };
+const FRERR = { nouser: 'Ese usuario no existe', self: 'Ese eres tú', full: 'Has llegado al máximo de amigos', wait: 'Has enviado muchas solicitudes hoy. Prueba mañana', nofriend: 'Ya no sois amigos' };
+async function frAct(fn, args, okMsg, rel, u) {
+  try {
+    const r = await rpc(fn, { p_key: L.key, ...args });
+    if (r && r.ok === false) { toast(FRERR[r.e] || 'No se ha podido hacer'); return; }
+    if (r && r.rel) rel = r.rel;
+    if (u && rel !== undefined) setRel(u, rel);
+    if (okMsg) toast(typeof okMsg === 'function' ? okMsg(rel) : okMsg);
+  } catch (e) { toast(navigator.onLine ? 'No se ha podido hacer' : 'Sin conexión'); return; }
+  if (openSheets.includes('s-addf')) renderAddF();
+  await loadFriends(true);
+}
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-prof],[data-like],[data-sim],[data-acc],[data-dec],[data-req],[data-cancel],[data-unf],[data-ptab],[data-pfav],[data-go],[data-addf],[data-frretry]'); if (!t) return;
+  const v = k => t.dataset[k];
+  if (v('addf') !== undefined) return openAddF();
+  if (v('frretry') !== undefined) { frErr = false; renderAmigos(); return loadFriends(true); }
+  if (v('go')) { location.hash = v('go'); return; }
+  if (v('prof')) return openFriend(v('prof'));
+  if (v('like')) return toggleLike(v('like'));
+  if (v('ptab')) { prof.tab = v('ptab'); return renderProfile(); }
+  if (v('sim')) {
+    const u = v('sim'), d = PROF.get(u), f = ((L.fr && L.fr.friends) || []).find(x => x.username === u), sh = (d && d.look) || (f && f.look);
+    if (sh) similarTo(u, sh.slots || {}); return;
+  }
+  if (v('pfav') !== undefined) {
+    const o = prof && prof.favs && prof.favs[+v('pfav')]; if (!o) return;
+    const r = await ask(null, [{ label: 'Montar uno parecido con mi ropa', v: 1 }]);
+    if (r) { const slots = {}; for (const [s, id] of Object.entries(o)) slots[s] = FRI.get(id); similarTo(prof.u, slots); }
+    return;
+  }
+  if (v('acc')) { const u = v('acc'); return frAct('fits_answer', { p_username: u, p_accept: true }, `Ya sois amigos con @${u}`, 'friend', u); }
+  if (v('dec')) { const u = v('dec'); return frAct('fits_answer', { p_username: u, p_accept: false }, null, null, u); }
+  if (v('req')) { const u = v('req'); return frAct('fits_request', { p_username: u }, rel => rel === 'friend' ? `Ya sois amigos con @${u}` : `Solicitud enviada a @${u}`, 'sent', u); }
+  if (v('cancel')) { const u = v('cancel'); return frAct('fits_unfriend', { p_username: u }, 'Solicitud cancelada', null, u); }
+  if (v('unf')) {
+    const u = v('unf');
+    const r = await ask(`@${u} dejará de ver tu look y tu armario, y tú los suyos.`, [{ label: 'Quitar de amigos', v: 1, bad: true }]);
+    if (!r) return;
+    closeSheet('s-friend', true); PROF.delete(u);
+    return frAct('fits_unfriend', { p_username: u }, `@${u} ya no está entre tus amigos`, null, u);
+  }
+});
+$('#privSw').addEventListener('change', async e => {
+  const on = e.target.checked;
+  try { const r = await rpc('fits_set_private', { p_key: L.key, p_on: on }); L.priv = !!(r && r.private); saveLocal(); toast(on ? 'Tu armario ya no se ve' : 'Tus amigos ya ven tu armario'); }
+  catch (er) { e.target.checked = !on; toast(navigator.onLine ? 'No se ha podido cambiar' : 'Sin conexión'); }
+});
+$('#btnAddFriend').onclick = openAddF;
 
 /* ================= Arranque ================= */
 $('#today').textContent = nice(new Date());
 function dayReset() { const d = dayKey(); if (L.day !== d) { L.day = d; L.manual = null; L.look = {}; L.locked = {}; L.meta = null; saveLocal(); } }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && L.user) { dayReset(); $('#today').textContent = nice(new Date()); pull(); refreshWeather(); ensureLook(); renderAll(); }
+  if (document.visibilityState === 'visible' && L.user) { dayReset(); $('#today').textContent = nice(new Date()); pull(); refreshWeather(); ensureLook(); renderAll(); loadFriends(); }
   if (document.visibilityState === 'hidden' && L.user && L.dirty) sync();
 });
 // Sin zoom: ni con dos toques ni con dos dedos, como una app de verdad

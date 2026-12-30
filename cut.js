@@ -241,6 +241,8 @@ function hsl([r, g, b]) {
   return [h, s, l];
 }
 
+export const hexLab = h => lab(hex2rgb(/^#[0-9a-f]{6}$/i.test(h || '') ? h : '#8e8e93'));
+
 // El color que más se repite en la prenda
 export function colorOf(cv) {
   const w = cv.width, h = cv.height;
