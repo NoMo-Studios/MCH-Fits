@@ -1,7 +1,7 @@
 // MCH Fits · tu armario y el look de cada día.
 import { fileToCanvas, aiCut, basicCut, plain, encode, colorOf, denimWord, COLORS } from './cut.js';
 
-const VERSION = '1.4';
+const VERSION = '1.5';
 const SB = 'https://snjrscclpttlbzrlfzzx.supabase.co';
 const PK = 'sb_publishable_3jfcXLyycQ45nJuRi_wlEA_l9_4eAx-';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNuanJzY2NscHR0bGJ6cmxmenp4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MDg5NzcsImV4cCI6MjExNDE4NDk3N30.e58Pzm4r4VOeIG7FR2joqmwUDgIrQk52RZiAV63vx1I';
@@ -22,11 +22,11 @@ const caeOf = i => i.cae || ({ corto: 'corto', cortodep: 'corto', mallas: 'tobil
 const TYPE_LIST = {
   abrigo: [['plumifero', 'Plumífero', 'm', 4], ['abrigo', 'Abrigo', 'm', 4, 'arreglado'], ['parka', 'Parka', 'f', 4], ['cazadora', 'Cazadora', 'f', 3], ['bomber', 'Bomber', 'f', 3], ['cuero', 'Chaqueta de cuero', 'f', 3]],
   capa: [['capucha', 'Sudadera con capucha', 'f', 3], ['sudadera', 'Sudadera', 'f', 2], ['jersey', 'Jersey', 'm', 3], ['cremallera', 'Jersey de cremallera', 'm', 3], ['cardigan', 'Cárdigan', 'm', 2], ['sobrecamisa', 'Sobrecamisa', 'f', 2], ['vaquera', 'Chaqueta vaquera', 'f', 2, 'calle', 1], ['varsity', 'Chaqueta varsity', 'f', 2], ['cortavientos', 'Cortavientos', 'm', 2]],
-  arriba: [['camiseta', 'Camiseta', 'f', 1], ['mangalarga', 'Camiseta de manga larga', 'f', 2], ['polo', 'Polo', 'm', 1], ['camisa', 'Camisa', 'f', 2, 'arreglado'], ['tirantes', 'Camiseta de tirantes', 'f', 1], ['tecnica', 'Camiseta técnica', 'f', 1, 'deporte']],
-  abajo: [['vaquero', 'Vaquero', 'm', 2, 'calle', 1], ['cargo', 'Cargo', 'm', 2], ['chandal', 'Pantalón de chándal', 'm', 2], ['pinzas', 'Pantalón de pinzas', 'm', 2, 'arreglado'], ['pantalon', 'Pantalón', 'm', 2], ['corto', 'Pantalón corto', 'm', 1], ['cortodep', 'Pantalón corto de deporte', 'm', 1, 'deporte'], ['mallas', 'Mallas', 'fp', 1, 'deporte']],
+  arriba: [['camiseta', 'Camiseta', 'f', 1], ['mangalarga', 'Manga larga', 'f', 2], ['polo', 'Polo', 'm', 1], ['camisa', 'Camisa', 'f', 2, 'arreglado'], ['tirantes', 'Camiseta sin mangas', 'f', 1], ['tecnica', 'Camiseta técnica', 'f', 1, 'deporte']],
+  abajo: [['vaquero', 'Vaquero', 'm', 2, 'calle', 1], ['cargo', 'Cargo', 'm', 2], ['chandal', 'Chándal', 'm', 2], ['pinzas', 'Pantalón de pinzas', 'm', 2, 'arreglado'], ['pantalon', 'Pantalón', 'm', 2], ['corto', 'Pantalón corto', 'm', 1], ['cortodep', 'Corto de deporte', 'm', 1, 'deporte'], ['mallas', 'Mallas', 'fp', 1, 'deporte']],
   calzado: [['zapatillas', 'Zapatillas', 'fp', 2], ['botas', 'Botas', 'fp', 3], ['mocasines', 'Mocasines', 'mp', 2, 'arreglado'], ['running', 'Zapatillas de correr', 'fp', 2, 'deporte'], ['chanclas', 'Chanclas', 'fp', 1]],
   accesorio: [['gorra', 'Gorra', 'f', 1], ['gorro', 'Gorro', 'm', 3], ['bufanda', 'Bufanda', 'f', 3], ['bolso', 'Bolso', 'm', 2], ['gafas', 'Gafas de sol', 'fp', 1]],
-  interior: [['tirantesint', 'Camiseta interior de tirantes', 'f', 1], ['termica', 'Camiseta térmica', 'f', 3], ['mallastermicas', 'Mallas térmicas', 'fp', 2]]
+  interior: [['tirantesint', 'Camiseta de tirantes', 'f', 1], ['termica', 'Térmica', 'f', 3], ['mallastermicas', 'Mallas térmicas', 'fp', 2]]
 };
 const TYPES = {};
 for (const [h, l] of Object.entries(TYPE_LIST)) for (const [k, label, g, w, t, denim] of l) TYPES[k] = { k, label, g, w, t: t || 'calle', denim: !!denim, hueco: h };
@@ -434,6 +434,46 @@ const nice = d => DAYS[d.getDay()] + ', ' + d.getDate() + ' de ' + MON[d.getMont
 const SOCK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5h6v8.2l2.9 2.6a2.6 2.6 0 0 1-3.5 3.9L7.8 13A2.6 2.6 0 0 1 7 11.1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7 5h6" stroke="currentColor" stroke-width="1.5"/></svg>';
 const DROP = '<svg viewBox="0 0 10 12" aria-hidden="true"><path d="M5 1C3.5 3.4 1.6 5.6 1.6 7.6a3.4 3.4 0 0 0 6.8 0C8.4 5.6 6.5 3.4 5 1z" fill="currentColor"/></svg>';
 
+// Dibujos de producto para la ropa sin foto (estilo ficha técnica con volumen)
+let svgN = 0;
+const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+const FLAT = {
+  termica: {
+    tex: 'waffle',
+    body: 'M77 34 C85 45 115 45 123 34 L147 42 C155 45 159 50 161 57 L179 145 C180 150 177 154 172 155 L161 157 C156 158 152 155 151 150 L138 94 L138 170 C138 175 134 178 129 178 L71 178 C66 178 62 175 62 170 L62 94 L49 150 C48 155 44 158 39 157 L28 155 C23 154 20 150 21 145 L39 57 C41 50 45 45 53 42 Z',
+    trim: ['M77 34 C85 45 115 45 123 34 L119 32 C112 40 88 40 81 32 Z'],
+    seams: ['M62 94 C61 80 58 65 53 50', 'M138 94 C139 80 142 65 147 50', 'M62 166 L138 166', 'M24.5 142 L38 146', 'M175.5 142 L162 146']
+  },
+  tirantesint: {
+    tex: 'rib',
+    body: 'M71 26 L83 26 C85 46 115 46 117 26 L129 26 C130 47 135 63 147 71 L147 170 C147 175 143 178 138 178 L62 178 C57 178 53 175 53 170 L53 71 C65 63 70 47 71 26 Z',
+    trim: ['M83 26 C85 46 115 46 117 26 L113 26 C111 41 89 41 87 26 Z', 'M71 26 C70 47 65 63 53 71 L53 76 C68 67 74 50 75 26 Z', 'M129 26 C130 47 135 63 147 71 L147 76 C132 67 126 50 125 26 Z'],
+    seams: ['M53 166 L147 166']
+  },
+  mallastermicas: {
+    tex: 'waffle',
+    body: 'M67 22 L133 22 C136 34 140 48 140 62 C140 98 133 134 127 178 C126.5 181 124 183 121 183 L109 183 C106 183 104 181 104 178 L101.2 94 C100.9 89 99.1 89 98.8 94 L96 178 C96 181 94 183 91 183 L79 183 C76 183 73.5 181 73 178 C67 134 60 98 60 62 C60 48 64 34 67 22 Z',
+    trim: ['M67 22 L133 22 C134 26 135 31 136 36 C112 38.5 88 38.5 64 36 C65 31 66 26 67 22 Z'],
+    seams: ['M100 39 L100 88', 'M75 171 L95 171', 'M105 171 L125 171']
+  }
+};
+function flatSVG(tk, hex, cls = 'flat') {
+  const f = FLAT[tk]; if (!f) return '';
+  const id = 'fl' + (++svgN), c = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#8E8E93', light = lum(c) > .62;
+  const ink = light ? '0,0,0' : '255,255,255';
+  const tex = f.tex === 'waffle'
+    ? `<pattern id="${id}t" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 2H4M2 0V4" stroke="#000" stroke-opacity="${light ? .028 : lum(c) > .3 ? .06 : .14}" stroke-width=".8"/></pattern>`
+    : `<pattern id="${id}t" width="3.2" height="10" patternUnits="userSpaceOnUse"><path d="M1.6 0V10" stroke="#000" stroke-opacity="${light ? .045 : .16}" stroke-width="1"/></pattern>`;
+  return `<svg class="${cls}" viewBox="0 0 200 200" aria-hidden="true"><defs>${tex}
+<linearGradient id="${id}a" x1="0" y1="0" x2=".9" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${light ? .45 : .1}"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${light ? .08 : .28}"/></linearGradient>
+<radialGradient id="${id}b" cx=".5" cy=".42" r=".7"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${light ? .1 : .22}"/></radialGradient></defs>
+<path d="${f.body}" fill="${c}"/><path d="${f.body}" fill="url(#${id}t)"/><path d="${f.body}" fill="url(#${id}a)"/><path d="${f.body}" fill="url(#${id}b)"/>
+${f.trim.map(d => `<path d="${d}" fill="${c}"/><path d="${d}" fill="rgb(${ink})" fill-opacity="${light ? .05 : .07}"/>`).join('')}
+<g fill="none" stroke="rgb(${ink})" stroke-opacity="${light ? .22 : .28}" stroke-width="1.1" stroke-dasharray="2.6 2.2" stroke-linecap="round">${f.seams.map(d => `<path d="${d}"/>`).join('')}</g>
+<path d="${f.body}" fill="none" stroke="rgb(0,0,0)" stroke-opacity="${light ? .2 : .45}" stroke-width="1" stroke-linejoin="round"/></svg>`;
+}
+
+const CHEV = '<svg class="chev" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg>';
 const NOIMG = '<svg class="noimg" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M17 8l-9 5 3 9 5-2v20h16V20l5 2 3-9-9-5c-1 3-4 5-7 5s-6-2-7-5z"/></svg>';
 function smooth(p) {
   if (p.length < 2) return '';
@@ -461,11 +501,11 @@ function renderWx() {
   const X = i => (i + .5) / N * 100, Y = v => hi === lo ? 26 : 40 - (v - lo) / (hi - lo) * 32;
   const d = smooth(hs.map((x, i) => [X(i), Y(x.feels)]));
   const iLo = fs.indexOf(lo), iHi = fs.indexOf(hi);
-  const lab = (i, cls) => `<span class="tlab${cls}" style="left:${X(i).toFixed(2)}%;top:${(Y(fs[i]) - 6).toFixed(1)}px">${fs[i]}°</span>`;
+  const lab = (i, cls) => `<span class="tlab${cls}" style="left:${Math.min(95, Math.max(5, X(i))).toFixed(2)}%;top:${(Y(fs[i]) - 6).toFixed(1)}px">${fs[i]}°</span>`;
   el.innerHTML = `<div class="range" role="group" aria-label="Horas que vas a estar fuera">
     <svg class="curve" viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><defs><clipPath id="selClip"><rect id="selRect" x="0" y="-20" width="0" height="90"/></clipPath></defs>
       <path class="area" d="${d} L${X(N - 1).toFixed(2)} 46 L${X(0).toFixed(2)} 46 Z" clip-path="url(#selClip)"/><path class="base" d="${d}"/><path class="sel" d="${d}" clip-path="url(#selClip)"/></svg>
-    ${hi === lo ? lab(0, '') : lab(iHi, '') + lab(iLo, ' lo')}
+    ${hi === lo ? lab(0, '') : lab(iHi, '') + (Math.abs(X(iHi) - X(iLo)) >= 16 ? lab(iLo, ' lo') : '')}
     <div class="drops">${hs.map((x, i) => x.rain >= 50 ? `<i style="left:${X(i).toFixed(2)}%"></i>` : '').join('')}</div>
     <div class="track"><div class="past"></div><div class="sel"></div></div>
     <div class="ticks">${hs.map((x, i) => x.h % 3 === 0 ? `<span style="left:${X(i).toFixed(2)}%">${x.h}</span>` : '').join('')}</div>
@@ -504,7 +544,7 @@ function renderHoy() {
   for (const x of $$('#occ button')) x.setAttribute('aria-pressed', x.dataset.v === L.occ);
   $('#noJacket').checked = P.noJacket;
   const st = $('#stage');
-  if (!items().some(i => i.hueco !== 'interior')) { st.innerHTML = '<div class="empty"><b>Tu armario está vacío</b>Añade unas cuantas prendas y aquí te monto el look del día.<div><button class="cta press" data-add>Añadir prendas</button></div></div>'; $('#btnOtro').disabled = true; $('#why').textContent = ''; $('#under').hidden = true; $('#socks').hidden = true; return; }
+  if (!items().some(i => i.hueco !== 'interior')) { st.innerHTML = items().length ? '<div class="empty"><b>Falta tu ropa</b>La ropa de debajo ya está. Añade el resto con foto y aquí te monto el look del día.<div><button class="cta press" data-add>Añadir prendas</button></div></div>' : '<div class="empty"><b>Tu armario está vacío</b>Añade unas cuantas prendas y aquí te monto el look del día.<div><button class="cta press" data-add>Añadir prendas</button></div></div>'; $('#btnOtro').disabled = true; $('#why').textContent = ''; $('#under').hidden = true; $('#socks').hidden = true; return; }
   $('#btnOtro').disabled = false;
   let h = stageHTML(L.look, { interactive: true, need: P.need });
   if (selSlot && L.look[selSlot]) {
@@ -515,7 +555,7 @@ function renderHoy() {
   st.innerHTML = h;
   const und = P.under.map(byId).filter(Boolean);
   $('#under').hidden = !und.length;
-  if (und.length) $('#under').innerHTML = `<span>Debajo</span>${und.map(i => `<button class="uchip press" data-item="${esc(i.id)}">${esc(i.nombre)}</button>`).join('')}`;
+  if (und.length) $('#under').innerHTML = `<span>Debajo</span>${und.map(i => `<button class="uchip press" data-item="${esc(i.id)}">${FLAT[i.tk] && !img(i.foto) ? flatSVG(i.tk, i.hex) : ''}${esc(i.nombre)}</button>`).join('')}`;
   const sk = socksFor(L.look, P);
   $('#socks').hidden = !sk;
   if (sk) $('#socks').innerHTML = `${SOCK}<b>${esc(sk.t === 'Sin calcetines' || sk.t === 'Invisibles' ? sk.t : 'Calcetines ' + sk.t.toLowerCase())}</b><span>${esc(sk.why)}</span>`;
@@ -532,8 +572,10 @@ function renderHoy() {
   if (!lines.length) lines.push('Toca una prenda para cambiarla o dejarla fija.');
   $('#why').textContent = lines.join(' ');
 }
-const itemSub = i => [TYPES[i.tk] ? TYPES[i.tk].label : '', i.color].filter(Boolean).join(', ');
-const tileHTML = i => `<button class="tile press${i.estado === 'lavando' ? ' wash' : ''}" data-item="${esc(i.id)}"><div class="ph">${img(i.foto) ? `<img src="${img(i.foto)}" alt="" loading="lazy">` : (i.foto ? '<span class="ghost"></span>' : NOIMG)}${i.estado === 'lavando' ? '<span class="badge">Lavando</span>' : ''}</div><b>${esc(i.nombre || 'Prenda')}</b><span>${esc(itemSub(i))}</span></button>`;
+const cap = t => t ? t[0].toUpperCase() + t.slice(1) : '';
+const itemSub = i => cap(i.color) || (TYPES[i.tk] ? TYPES[i.tk].label : '');
+const picOf = (i, cls) => img(i.foto) ? `<img src="${img(i.foto)}" alt="${esc(i.nombre || '')}"${cls === 'lazy' ? ' loading="lazy"' : ''}>` : (i.foto ? '<span class="ghost"></span>' : (FLAT[i.tk] ? flatSVG(i.tk, i.hex) : NOIMG));
+const tileHTML = i => `<button class="tile press${i.estado === 'lavando' ? ' wash' : ''}" data-item="${esc(i.id)}"><div class="ph">${picOf(i, 'lazy')}${i.estado === 'lavando' ? '<span class="badge">Lavando</span>' : ''}</div><b>${esc(i.nombre || 'Prenda')}</b><span>${esc(itemSub(i))}</span></button>`;
 let filter = 'todo', favTab = 'looks';
 const oi = h => { const i = ORDER.indexOf(h); return i < 0 ? 99 : i; };
 function renderArmario() {
@@ -548,7 +590,7 @@ function renderArmario() {
   const emptyH = '<div class="empty"><b>Aún no hay nada aquí</b>Haz fotos a tus prendas y las guardo todas con el mismo fondo.<div><button class="cta press" data-add>Añadir prendas</button></div></div>';
   if (filter === 'todo') {
     const groups = Object.keys(SLOTS).map(h => [h, its.filter(i => i.hueco === h).sort(sortF)]).filter(([, l]) => l.length);
-    $('#grid').innerHTML = groups.length ? groups.map(([h, l]) => `<section class="shelfsec"><div class="shelfhead"><h3>${SLOTS_PL[h]}</h3>${l.length > 2 ? `<button data-f="${h}">Ver todo</button>` : ''}</div><div class="shelf">${l.map(tileHTML).join('')}</div></section>`).join('') : emptyH;
+    $('#grid').innerHTML = groups.length ? groups.map(([h, l]) => `<section class="shelfsec"><div class="shelfhead"><h3>${SLOTS_PL[h]}</h3>${l.length > 2 ? `<button data-f="${h}">Ver todo${CHEV}</button>` : ''}</div><div class="shelf">${l.map(tileHTML).join('')}</div></section>`).join('') : emptyH;
   } else {
     const list = its.filter(i => filter === 'lavando' ? i.estado === 'lavando' : i.hueco === filter).sort(sortF);
     $('#grid').innerHTML = list.length ? `<div class="grid">${list.map(tileHTML).join('')}</div>` : emptyH;
@@ -704,19 +746,23 @@ function typeOptions(v) {
   return Object.entries(TYPE_LIST).map(([h, l]) => `<optgroup label="${SLOTS[h]}">${l.map(([k, n]) => `<option value="${k}"${v === k ? ' selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('');
 }
 const opt = (m, v) => Object.entries(m).map(([k, n]) => `<option value="${k}"${String(v) === k ? ' selected' : ''}>${esc(n)}</option>`).join('');
-const colorOpts = v => (COLORS.some(c => c.n === v) || !v ? '' : `<option selected>${esc(v)}</option>`) + COLORS.map(c => `<option value="${esc(c.n)}"${v === c.n ? ' selected' : ''}>${esc(c.n[0].toUpperCase() + c.n.slice(1))}</option>`).join('');
+// Fila con valor a la derecha; el selector nativo va invisible encima y se abre al tocar la fila
+const pickRow = (id, label, key, options, shown) => `<label class="row pick" for="${id}"><span class="lab">${label}</span><span class="val">${esc(shown)}</span>${CHEV}<select id="${id}" data-k="${key}">${options}</select></label>`;
+const swatches = (v, id) => `<div class="swatches" id="${id}" role="radiogroup" aria-label="Color">${COLORS.map(c => `<button type="button" class="swt" data-color="${esc(c.n)}" style="--c:${c.hex}" role="radio" aria-checked="${v === c.n}" aria-pressed="${v === c.n}" aria-label="${esc(cap(c.n))}"></button>`).join('')}</div><p class="swname">Color: <b>${esc(cap(v) || 'elige uno')}</b></p>`;
 function detailFields(o) {
+  const parOpts = `<option value="0"${!o.par ? ' selected' : ''}>Un zapato</option><option value="1"${o.par ? ' selected' : ''}>El par</option>`;
   return `<div class="group">
-  <div class="row"><label for="f-abriga">Abriga</label><select id="f-abriga" data-k="abriga">${opt(WARM, o.abriga)}</select></div>
-  <div class="row"><label for="f-familia">Familia de color</label><select id="f-familia" data-k="familia">${opt(FAM, o.familia)}</select></div>
-  <div class="row"><label for="f-claridad">Oscuro a claro</label><input id="f-claridad" type="range" min="0" max="100" data-k="claridad" value="${Math.round((+o.claridad || .5) * 100)}"></div>
-  <div class="row"><label for="f-estampado">Dibujo</label><select id="f-estampado" data-k="estampado">${opt({ liso: 'Liso', estampado: 'Estampado' }, o.estampado)}</select></div>
-  <div class="row"><label for="f-corte">Corte</label><input id="f-corte" data-k="corte" value="${esc(o.corte)}" placeholder="ancho, recto, oversize…"></div>
-  ${o.hueco === 'abajo' ? `<div class="row"><label for="f-cae">Cómo cae</label><select id="f-cae" data-k="cae">${opt(CAE, caeOf(o))}</select></div>` : ''}
-  ${o.hueco === 'calzado' ? `<div class="row"><label for="f-par">En la foto sale</label><select id="f-par" data-k="par"><option value="0"${!o.par ? ' selected' : ''}>Un zapato</option><option value="1"${o.par ? ' selected' : ''}>El par</option></select></div>` : ''}
+  ${pickRow('f-abriga', 'Abriga', 'abriga', opt(WARM, o.abriga), WARM[o.abriga] || 'Algo')}
+  ${pickRow('f-estampado', 'Dibujo', 'estampado', opt({ liso: 'Liso', estampado: 'Estampado' }, o.estampado), o.estampado === 'estampado' ? 'Estampado' : 'Liso')}
+  <div class="row"><label for="f-corte">Corte</label><input id="f-corte" data-k="corte" value="${esc(o.corte)}" placeholder="Ancho, recto…"></div>
+  ${o.hueco === 'abajo' ? pickRow('f-cae', 'Cómo cae', 'cae', opt(CAE, caeOf(o)), CAE[caeOf(o)]) : ''}
+  ${o.hueco === 'calzado' ? pickRow('f-par', 'En la foto sale', 'par', parOpts, o.par ? 'El par' : 'Un zapato') : ''}
   </div>`;
 }
-function readField(el) { const k = el.dataset.k; let v = el.value; if (k === 'abriga') v = +v; if (k === 'claridad') v = +v / 100; if (k === 'par') v = v === '1'; return [k, v]; }
+function readField(el) { const k = el.dataset.k; let v = el.value; if (k === 'abriga') v = +v; if (k === 'par') v = v === '1'; return [k, v]; }
+// Al elegir en un selector, la fila enseña lo elegido
+document.addEventListener('change', e => { const sel = e.target.closest('.pick select'); if (!sel) return; const v = sel.closest('.pick').querySelector('.val'); if (v) v.textContent = sel.options[sel.selectedIndex]?.text || ''; });
+const lightOf = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); return +((.299 * r + .587 * g + .114 * b) / 255).toFixed(2); };
 
 /* ================= Ficha de prenda ================= */
 let itemId = null;
@@ -731,17 +777,17 @@ function renderItem(soft) {
   if (soft && document.activeElement && document.activeElement.closest('#itemBody')) return;
   $('#itemTitle').textContent = it.nombre || 'Prenda';
   const pairs = pairsFor(it);
-  $('#itemBody').innerHTML = `<div class="hero">${img(it.foto) ? `<img src="${img(it.foto)}" alt="${esc(it.nombre)}">` : (it.foto ? '<span class="ghost"></span>' : NOIMG)}</div>
+  $('#itemBody').innerHTML = `<div class="hero">${picOf(it)}</div>
   <div class="seg" id="estSeg" style="margin-top:16px"><button data-v="ok" aria-pressed="${it.estado !== 'lavando'}">Disponible</button><button data-v="lavando" aria-pressed="${it.estado === 'lavando'}">Lavando</button></div>
   <button class="cta bigbtn press" id="btnTry">Montar un look con esta</button>
   <div class="gt">Qué es</div>
   <div class="group">
     <div class="row"><label for="f-nombre">Nombre</label><input id="f-nombre" data-k="nombre" value="${esc(it.nombre)}"></div>
-    <div class="row"><label for="f-tk">Prenda</label><select id="f-tk" data-k="tk">${typeOptions(it.tk)}</select></div>
-    <div class="row"><label for="f-tipo">Para</label><select id="f-tipo" data-k="tipo">${opt(TIPOS, it.tipo)}</select></div>
-    <div class="row"><label for="f-color">Color</label><span class="sw" style="background:${/^#[0-9a-f]{6}$/i.test(it.hex || '') ? it.hex : 'transparent'}"></span><select id="f-color" data-k="color">${colorOpts(it.color)}</select></div>
+    ${pickRow('f-tk', 'Prenda', 'tk', typeOptions(it.tk), TYPES[it.tk] ? TYPES[it.tk].label : 'Elige')}
+    ${it.hueco === 'interior' ? '' : pickRow('f-tipo', 'Para', 'tipo', opt(TIPOS, it.tipo), TIPOS[it.tipo] || 'Diario')}
   </div>
-  <div class="gt">Detalles</div>${detailFields(it)}
+  <div class="gt">Color</div>${swatches(it.color, 'itemSw')}
+  <details class="more"><summary>Más detalles${CHEV}</summary>${detailFields(it)}</details>
   ${pairs.length ? `<div class="gt">Combina bien con</div><div class="shelf">${pairs.map(tileHTML).join('')}</div>` : ''}
   <button class="soft bigbtn danger press" id="btnDel">Borrar prenda</button>`;
 }
@@ -751,11 +797,18 @@ $('#itemBody').addEventListener('input', e => {
   const it = byId(itemId); if (!it) return;
   const [k, v] = readField(el); it[k] = v;
   if (k === 'tk') { it.hueco = TYPES[v].hueco; it.familia = famFor(it); }
-  if (k === 'color') { it.familia = famFor(it); const c = COLORS.find(x => x.n === v); if (c) it.hex = c.hex; }
-  it.u = Date.now(); clearTimeout(editT); editT = setTimeout(() => { touch(); if (k !== 'nombre') renderItem(); else $('#itemTitle').textContent = it.nombre || 'Prenda'; }, k === 'nombre' || k === 'corte' ? 500 : 50);
+  it.u = Date.now(); clearTimeout(editT); editT = setTimeout(() => { touch(); if (k === 'tk') renderItem(); if (k === 'nombre') $('#itemTitle').textContent = it.nombre || 'Prenda'; }, k === 'nombre' || k === 'corte' ? 500 : 50);
 });
+function setItemColor(it, n) {
+  it.color = n; const c = COLORS.find(x => x.n === n); if (c) { it.hex = c.hex; if (!img(it.foto)) it.claridad = lightOf(c.hex); }
+  it.familia = famFor(it); it.u = Date.now(); touch();
+  for (const b of $$('#itemSw .swt')) { const on = b.dataset.color === n; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); }
+  const nm = $('#itemSw + .swname b'); if (nm) nm.textContent = cap(n);
+  if (!img(it.foto) && FLAT[it.tk]) { const h = $('#itemBody .hero'); if (h) h.innerHTML = picOf(it); }
+}
 $('#itemBody').addEventListener('click', async e => {
   const it = byId(itemId); if (!it) return;
+  const sw = e.target.closest('#itemSw .swt'); if (sw) { setItemColor(it, sw.dataset.color); return; }
   const sb = e.target.closest('#estSeg button');
   if (sb) { it.estado = sb.dataset.v; it.u = Date.now(); touch(); for (const x of $$('#estSeg button')) x.setAttribute('aria-pressed', x === sb); toast(sb.dataset.v === 'lavando' ? 'No sale en los looks hasta que vuelva' : 'Disponible otra vez'); ensureLook(); return; }
   if (e.target.closest('#btnTry')) { L.locked = { [it.hueco]: it.id }; closeSheet('s-item'); location.hash = 'hoy'; generate(); renderHoy(); return; }
@@ -792,11 +845,10 @@ function renderAdd() {
     $('#addTitle').textContent = 'Ropa de debajo';
     $('#addBody').innerHTML = `<div class="gt">Qué es</div>
     <div class="chips" id="typeChips">${TYPE_LIST.interior.map(([k, n]) => `<button class="chip press" data-tk="${k}" aria-pressed="${f.tk === k}">${esc(n)}</button>`).join('')}</div>
-    <div class="gt">Nombre y color</div>
-    <div class="group">
-      <div class="row"><label for="a-nombre">Nombre</label><input id="a-nombre" value="${esc(f.nombre)}" placeholder="Elige qué es arriba"></div>
-      <div class="row"><label for="a-color">Color</label><span class="sw" id="aSw" style="background:${f.hex || 'transparent'}"></span><select id="a-color">${colorOpts(f.color)}</select></div>
-    </div>
+    <div class="gt">Color</div>${swatches(f.color, 'addSw')}
+    <div class="gt">Nombre</div>
+    <div class="group"><div class="row"><label for="a-nombre">Nombre</label><input id="a-nombre" value="${esc(f.nombre)}" placeholder="Elige qué es"></div></div>
+    <div class="hero" id="npHero" style="margin-top:22px;max-height:220px">${f.tk ? flatSVG(f.tk, f.hex) : NOIMG}</div>
     <button class="cta bigbtn press" id="btnSave"${f.tk ? '' : ' disabled'}>Guardar</button>`;
     return;
   }
@@ -809,12 +861,10 @@ function renderAdd() {
   <div class="chips" id="typeChips">${TYPE_LIST[c.hueco].map(([k, n]) => `<button class="chip press" data-tk="${k}" aria-pressed="${f.tk === k}">${esc(n)}</button>`).join('')}</div>
   <div class="gt">Para</div>
   <div class="seg" id="tipoSeg">${Object.entries(TIPOS).map(([k, n]) => `<button data-v="${k}" aria-pressed="${f.tipo === k}">${n}</button>`).join('')}</div>
-  <div class="gt">Nombre y color</div>
-  <div class="group">
-    <div class="row"><label for="a-nombre">Nombre</label><input id="a-nombre" value="${esc(f.nombre)}" placeholder="Elige qué es arriba"></div>
-    <div class="row"><label for="a-color">Color</label><span class="sw" id="aSw" style="background:${f.hex || 'transparent'}"></span><select id="a-color">${colorOpts(f.color)}</select></div>
-  </div>
-  <details class="more"><summary>Más detalles</summary><div id="addDetails">${detailFields(f)}</div></details>
+  <div class="gt">Color</div>${swatches(f.color, 'addSw')}
+  <div class="gt">Nombre</div>
+  <div class="group"><div class="row"><label for="a-nombre">Nombre</label><input id="a-nombre" value="${esc(f.nombre)}" placeholder="Elige qué es"></div></div>
+  <details class="more"><summary>Más detalles${CHEV}</summary><div id="addDetails">${detailFields(f)}</div></details>
   <button class="cta bigbtn press" id="btnSave"${f.tk && c.res ? '' : ' disabled'}>Guardar prenda</button>
   <button class="soft bigbtn press" id="btnSkip" style="margin-top:10px">${queue.length > qi + 1 ? 'Saltar esta' : 'Descartar'}</button>`;
   for (const x of $$('#cutSeg button')) x.setAttribute('aria-pressed', x.dataset.v === c.mode);
@@ -833,10 +883,10 @@ function applyColor(c) {
 function refreshAddForm() {
   const c = cur; if (!c) return;
   const n = $('#a-nombre'); if (n && !c.nameEdited) n.value = c.f.nombre;
-  const s = $('#a-color'); if (s) s.innerHTML = colorOpts(c.f.color);
-  const sw = $('#aSw'); if (sw) sw.style.background = c.f.hex || 'transparent';
+  for (const b of $$('#addSw .swt')) { const on = b.dataset.color === c.f.color; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); }
+  const nm = $('#addSw + .swname b'); if (nm) nm.textContent = cap(c.f.color) || 'elige uno';
   const d = $('#addDetails'); if (d) d.innerHTML = detailFields(c.f);
-  if (c.nophoto) { const cc = COLORS.find(x => x.n === c.f.color); if (cc) { const [r, g, bb] = [1, 3, 5].map(i => parseInt(cc.hex.slice(i, i + 2), 16)); c.f.claridad = +((.299 * r + .587 * g + .114 * bb) / 255).toFixed(2); } }
+  if (c.nophoto) { const cc = COLORS.find(x => x.n === c.f.color); if (cc) c.f.claridad = lightOf(cc.hex); const np = $('#npHero'); if (np) np.innerHTML = c.f.tk ? flatSVG(c.f.tk, c.f.hex) : NOIMG; }
   const b = $('#btnSave'); if (b && !c.saving) b.disabled = !(c.f.tk && (c.res || c.nophoto));
 }
 async function loadCur() {
@@ -888,6 +938,8 @@ $('#addBody').addEventListener('click', async e => {
     for (const x of $$('#tipoSeg button')) x.setAttribute('aria-pressed', x.dataset.v === f.tipo);
     refreshAddForm(); return;
   }
+  const sw = e.target.closest('#addSw .swt');
+  if (sw) { c.f.color = sw.dataset.color; c.touched.add('color'); const cc = COLORS.find(x => x.n === c.f.color); if (cc) c.f.hex = cc.hex; c.f.familia = famFor(c.f); if (!c.nameEdited) c.f.nombre = autoName(c.f); refreshAddForm(); return; }
   const tp = e.target.closest('#tipoSeg button');
   if (tp) { c.f.tipo = tp.dataset.v; c.touched.add('tipo'); for (const x of $$('#tipoSeg button')) x.setAttribute('aria-pressed', x === tp); return; }
   if (e.target.closest('#btnSkip')) { nextInQueue(); return; }
@@ -897,9 +949,8 @@ $('#addBody').addEventListener('input', e => {
   const c = cur; if (!c) return;
   if (e.target.id === 'tol') { c.tol = +e.target.value; clearTimeout(c.tt); c.tt = setTimeout(() => doCut(c), 90); return; }
   if (e.target.id === 'a-nombre') { c.f.nombre = e.target.value; c.nameEdited = true; return; }
-  if (e.target.id === 'a-color') { c.f.color = e.target.value; c.touched.add('color'); const cc = COLORS.find(x => x.n === c.f.color); if (cc) c.f.hex = cc.hex; c.f.familia = famFor(c.f); if (!c.nameEdited) c.f.nombre = autoName(c.f); refreshAddForm(); return; }
   const el = e.target.closest('[data-k]');
-  if (el) { const [k, v] = readField(el); c.f[k] = v; c.touched.add(k); if (k === 'claridad' && !c.nameEdited) { c.f.nombre = autoName(c.f); const n = $('#a-nombre'); if (n) n.value = c.f.nombre; } }
+  if (el) { const [k, v] = readField(el); c.f[k] = v; c.touched.add(k); }
 });
 async function saveCur() {
   const c = cur; if (!c || (!c.res && !c.nophoto) || !c.f.tk || c.saving) return;
@@ -923,7 +974,7 @@ function nextInQueue() { if (cur && cur.nophoto) { closeSheet('s-add'); return; 
 function renderSettings() {
   $('#setUser').textContent = '@' + (L.user || '');
   for (const x of $$('#calSeg button')) x.setAttribute('aria-pressed', x.dataset.v === D.set.cal);
-  $('#setLoc').textContent = L.loc ? (L.loc.city || 'Tu zona') + (L.loc.auto ? ', con tu ubicación' : '') : 'Sin elegir';
+  $('#setLoc').textContent = L.loc ? (L.loc.city || 'Tu zona') : 'Sin elegir';
   $('#version').textContent = 'MCH Fits ' + VERSION;
   renderSync();
 }
@@ -971,26 +1022,46 @@ async function wipeLocal() {
 addEventListener('online', () => { renderSync(); sync(); fetchMissing(); });
 addEventListener('offline', renderSync);
 
-/* ================= PIN ================= */
-function pinHTML(id) { return `<label class="pin" for="${id}"><span></span><span></span><span></span><span></span><span></span><span></span><input id="${id}" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="PIN de 6 números"></label>`; }
-function wirePin(id, onDone) {
-  const inp = $('#' + id), dots = inp.parentElement.querySelectorAll('span');
-  const paint = () => dots.forEach((d, i) => d.classList.toggle('on', i < inp.value.length));
-  inp.addEventListener('input', () => { inp.value = inp.value.replace(/\D/g, '').slice(0, 6); paint(); if (inp.value.length === 6) onDone(inp.value, () => { inp.value = ''; paint(); }); });
-  setTimeout(() => { if (inp.isConnected) inp.focus(); }, 80);
+/* ================= PIN: teclado propio, como el de desbloqueo del iPhone ================= */
+const DEL = '<svg viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9 2h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9L1 11z"/><path d="M13 7.5l7 7M20 7.5l-7 7"/></svg>';
+function padHTML(title, sub) {
+  return `<div class="pinpad"><h2 class="pintitle">${esc(title)}</h2><p class="pinsub">${esc(sub || '')}</p><div class="dots" aria-hidden="true">${'<i></i>'.repeat(6)}</div><p class="pinerr" role="alert"></p>
+  <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" class="key" data-n="${n}">${n}</button>`).join('')}<span></span><button type="button" class="key" data-n="0">0</button><button type="button" class="key ghost" data-n="del" aria-label="Borrar">${DEL}</button></div></div>`;
+}
+function wirePad(root, onDone) {
+  let v = '';
+  const pad = root.querySelector('.pinpad'), dots = root.querySelectorAll('.dots i'), err = root.querySelector('.pinerr');
+  const paint = () => dots.forEach((d, i) => d.classList.toggle('on', i < v.length));
+  const api = {
+    reset(msg) { v = ''; paint(); err.textContent = msg || ''; pad.classList.remove('pinbusy'); },
+    shake(msg) { const d = root.querySelector('.dots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake'); setTimeout(() => api.reset(msg), 380); },
+    busy(on) { pad.classList.toggle('pinbusy', on); },
+    title(t, sub) { root.querySelector('.pintitle').textContent = t; root.querySelector('.pinsub').textContent = sub || ''; }
+  };
+  const press = k => {
+    if (pad.classList.contains('pinbusy')) return;
+    if (k === 'del') { v = v.slice(0, -1); paint(); return; }
+    if (v.length >= 6) return;
+    v += k; err.textContent = ''; paint();
+    if (v.length === 6) { const val = v; pad.classList.add('pinbusy'); setTimeout(() => { pad.classList.remove('pinbusy'); onDone(val, api); }, 140); }
+  };
+  root.querySelector('.keys').addEventListener('click', e => { const b = e.target.closest('[data-n]'); if (b) press(b.dataset.n); });
+  const live = () => root.isConnected && !(root.closest('.sheet') && !root.closest('.sheet').classList.contains('on')) && !(root.closest('#auth') && $('#auth').hidden);
+  const kd = e => { if (!root.isConnected) { removeEventListener('keydown', kd); return; } if (!live()) return; if (/^[0-9]$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('del'); };
+  addEventListener('keydown', kd);
+  return api;
 }
 function pinSheet(title, hint, done, twice) {
+  const body = $('#pinBody'); body.innerHTML = `<div class="padwrap">${padHTML(title, hint)}</div>`;
   let first = null;
-  const draw = (t, h, err) => {
-    $('#pinBody').innerHTML = `<h2>${esc(t)}</h2><p class="foot center">${esc(h)}</p>${pinHTML('pinX')}<p class="err" role="alert">${esc(err || '')}</p>`;
-    wirePin('pinX', async (v, reset) => {
-      if (twice && first == null) { first = v; draw('Repite el PIN', 'Para asegurarnos de que lo recuerdas.'); return; }
-      if (twice && v !== first) { first = null; draw(title, hint, 'No coinciden. Empieza otra vez.'); return; }
-      try { const e = await done(v); if (e) { first = null; draw(title, hint, e); } else closeSheet('s-pin'); }
-      catch (err) { reset(); draw(title, hint, 'Sin conexión. Prueba otra vez.'); }
-    });
-  };
-  draw(title, hint); openSheet('s-pin');
+  wirePad(body.firstElementChild, async (v, pad) => {
+    if (twice && first == null) { first = v; pad.title('Repite el PIN', 'Para asegurarnos de que lo recuerdas.'); pad.reset(); return; }
+    if (twice && v !== first) { first = null; pad.title(title, hint); pad.shake('No coinciden. Empieza otra vez.'); return; }
+    pad.busy(true);
+    try { const e = await done(v); if (e) { first = null; pad.title(title, hint); pad.shake(e); } else closeSheet('s-pin'); }
+    catch (err) { pad.reset('Sin conexión. Prueba otra vez.'); }
+  });
+  openSheet('s-pin');
 }
 
 /* ================= Instalar: en el navegador solo se instala, la app vive en el icono ================= */
@@ -1066,50 +1137,49 @@ function showAuth(step, data = {}) {
       <li><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="5"/><path d="M13 3.5v2M13 20.5v2M3.5 13h2M5.8 5.8l1.4 1.4M18.8 7.2l1.4-1.4"/><path d="M14 27.5h12.5a4.5 4.5 0 0 0 .4-9 6.5 6.5 0 0 0-12.4 1.6A3.7 3.7 0 0 0 14 27.5z"/></svg><div><b>Según el tiempo de verdad</b><span>Mira la sensación térmica de cada hora que vas a estar fuera, con lluvia y viento.</span></div></li>
       <li><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="5" width="22" height="24" rx="5"/><path d="M12 12h10M12 17h10M12 22h6"/></svg><div><b>Un look pensado, no al azar</b><span>Colores que combinan, capas que te quitas y hasta qué calcetines ponerte.</span></div></li>
     </ul>
-    <button class="cta bigbtn press" id="goJoin">Crear cuenta</button><button class="link center" id="goLogin" style="margin-top:8px">Ya tengo cuenta</button></div>`;
+    <button class="cta bigbtn press" id="goJoin">Crear cuenta</button><button class="soft bigbtn press" id="goLogin" style="margin-top:10px">Ya tengo cuenta</button></div>`;
     $('#goJoin').onclick = () => showAuth('join');
     $('#goLogin').onclick = () => showAuth('login');
     return;
   }
   if (step === 'join' || step === 'login') {
     const join = step === 'join';
-    a.innerHTML = `<div class="authbox"><button class="back link" id="aBack">Atrás</button><h1>${join ? 'Crea tu cuenta' : 'Entra'}</h1>
+    const BACK = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2 4 7l5 5"/></svg>';
+    a.innerHTML = `<div class="authbox"><button class="xb back press" id="aBack" aria-label="Atrás">${BACK}</button><h1>${join ? 'Crea tu cuenta' : 'Entra'}</h1>
     <p class="lead">${join ? 'Sin correo ni contraseña: un usuario y un PIN de 6 números. Con eso recuperas tu armario en cualquier móvil.' : 'Con tu usuario y tu PIN vuelve todo tu armario.'}</p>
-    <div class="group"><div class="row"><label for="aUser">Usuario</label><input id="aUser" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="tu.nombre" value="${esc(data.user || '')}"></div></div>
+    <div class="group"><div class="row"><label for="aUser">Usuario</label><input id="aUser" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" placeholder="tu.nombre" value="${esc(data.user || '')}"></div></div>
     <p class="foot" style="margin:8px 16px 0">${join ? 'De 3 a 20 letras o números. Puede llevar punto o guion bajo.' : ''}</p>
-    <div id="pinZone"></div><p class="err" id="aErr" role="alert">${esc(data.err || '')}</p>
-    <button class="cta bigbtn press" id="aNext">${join ? 'Seguir' : 'Seguir'}</button></div>`;
+    <p class="err" id="aErr" role="alert">${esc(data.err || '')}</p>
+    <button class="cta bigbtn press" id="aNext">Seguir</button></div>`;
     $('#aBack').onclick = () => showAuth('welcome');
     const user = () => $('#aUser').value.trim().toLowerCase().replace(/^@/, '');
-    let first = null;
-    const askPin = (label) => {
-      $('#pinZone').innerHTML = `<h2 class="pinlabel">${label}</h2>${pinHTML('aPin')}`; $('#aNext').hidden = true;
-      wirePin('aPin', async (v, reset) => {
-        if (join && first == null) { first = v; askPin('Repite el PIN'); return; }
-        if (join && v !== first) { first = null; $('#aErr').textContent = 'No coinciden. Empieza otra vez.'; askPin('Elige un PIN de 6 números'); return; }
-        $('#aErr').innerHTML = '<span class="spin"></span>';
+    const goPin = u => {
+      document.activeElement && document.activeElement.blur();
+      a.innerHTML = `<div class="authbox pinbox"><button class="xb back press" id="pBack" aria-label="Atrás">${BACK}</button><p class="pinuser">@${esc(u)}</p>${padHTML(join ? 'Elige un PIN' : 'Tu PIN', join ? '6 números que no sean fáciles de adivinar' : '')}</div>`;
+      $('#pBack').onclick = () => showAuth(step, { user: u });
+      let first = null;
+      wirePad(a.querySelector('.authbox'), async (v, pad) => {
+        if (join && first == null) { first = v; pad.title('Repite el PIN', 'Para asegurarnos de que lo recuerdas'); pad.reset(); return; }
+        if (join && v !== first) { first = null; pad.title('Elige un PIN', '6 números que no sean fáciles de adivinar'); pad.shake('No coinciden. Empieza otra vez.'); return; }
+        pad.busy(true);
         try {
-          const r = await rpc(join ? 'fits_join' : 'fits_login', { p_key: L.key, p_username: user(), p_pin: v });
+          const r = await rpc(join ? 'fits_join' : 'fits_login', { p_key: L.key, p_username: u, p_pin: v });
           if (!r.ok) {
             first = null;
-            const msg = r.e === 'pin' ? (r.left > 0 ? `PIN incorrecto. Te quedan ${r.left} intentos` : 'PIN incorrecto. Espera 15 minutos') : (ERR[r.e] || 'Algo ha fallado');
-            if (r.e === 'taken' || r.e === 'badname' || r.e === 'nouser') { $('#pinZone').innerHTML = ''; $('#aNext').hidden = false; $('#aErr').textContent = msg; $('#aUser').focus(); return; }
-            $('#aErr').textContent = msg; askPin(join ? 'Elige un PIN de 6 números' : 'Tu PIN'); return;
+            if (r.e === 'taken' || r.e === 'badname' || r.e === 'nouser') return showAuth(step, { user: u, err: ERR[r.e] });
+            if (join) pad.title('Elige un PIN', '6 números que no sean fáciles de adivinar');
+            return pad.shake(r.e === 'pin' ? (r.left > 0 ? `PIN incorrecto. Te quedan ${r.left} intentos` : 'PIN incorrecto. Espera 15 minutos') : (ERR[r.e] || 'Algo ha fallado'));
           }
           L.user = r.username; L.rev = 0; saveLocal();
           if (join) { L.dirty = true; touch(); }
           await enterApp(true);
           toast(join ? 'Cuenta creada' : 'Hola de nuevo, @' + r.username);
-        } catch (e) { reset(); $('#aErr').textContent = 'Sin conexión. Prueba otra vez.'; }
+        } catch (e) { pad.reset('Sin conexión. Prueba otra vez.'); }
       });
     };
-    $('#aNext').onclick = () => {
-      const u = user();
-      if (!/^[a-z0-9_.]{3,20}$/.test(u)) { $('#aErr').textContent = ERR.badname; return; }
-      $('#aErr').textContent = ''; askPin(join ? 'Elige un PIN de 6 números' : 'Tu PIN');
-    };
+    $('#aNext').onclick = () => { const u = user(); if (!/^[a-z0-9_.]{3,20}$/.test(u)) { $('#aErr').textContent = ERR.badname; return; } goPin(u); };
     $('#aUser').addEventListener('keydown', e => { if (e.key === 'Enter') $('#aNext').click(); });
-    setTimeout(() => { const u = $('#aUser'); if (u) u.focus(); }, 80);
+    setTimeout(() => { const u = $('#aUser'); if (u && !data.user) u.focus(); }, 80);
   }
 }
 async function enterApp(fresh) {
