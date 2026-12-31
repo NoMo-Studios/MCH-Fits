@@ -1,7 +1,7 @@
 // MCH Fits · tu armario y el look de cada día.
-import { fileToCanvas, aiCut, basicCut, plain, encode, colorOf, denimWord, COLORS, hexLab } from './cut.js';
+import { fileToCanvas, blobToCanvas, canvasToBlob, aiCut, basicCut, plain, encode, colorOf, denimWord, COLORS, hexLab, fixLight, shrink, straightAngle, refine, colorNames, hasAlpha } from './cut.js';
 
-const VERSION = '1.7.1';
+const VERSION = '1.8.1';
 const SB = 'https://snjrscclpttlbzrlfzzx.supabase.co';
 const PK = 'sb_publishable_3jfcXLyycQ45nJuRi_wlEA_l9_4eAx-';
 const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNuanJzY2NscHR0bGJ6cmxmenp4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MDg5NzcsImV4cCI6MjExNDE4NDk3N30.e58Pzm4r4VOeIG7FR2joqmwUDgIrQk52RZiAV63vx1I';
@@ -53,7 +53,7 @@ const ORDER = ['abajo', 'calzado', 'abrigo', 'capa', 'arriba', 'accesorio'];
 const empty = () => ({ items: {}, favs: {}, hist: {}, del: {}, set: { cal: 'normal', u: 0 } });
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 let D = Object.assign(empty(), read('fits.data') || {});
-let L = Object.assign({ key: null, user: null, rev: 0, dirty: false, upQ: [], delQ: [], loc: null, wx: null, wxAt: 0, day: '', sel: null, manual: null, occ: 'diario', look: {}, locked: {}, savedAt: 0, meta: null, hours: null, hoursDay: '', hoursDef: null, noJacketDay: '', fr: null, frAt: 0, frDay: '', priv: false, sharePend: null }, read('fits.local') || {});
+let L = Object.assign({ key: null, user: null, rev: 0, dirty: false, upQ: [], delQ: [], loc: null, wx: null, wxAt: 0, day: '', sel: null, manual: null, occ: 'diario', look: {}, locked: {}, savedAt: 0, meta: null, hours: null, hoursDay: '', hoursDef: null, noJacketDay: '', jobs: [], av: {}, camAuto: true, fr: null, frAt: 0, frDay: '', priv: false, sharePend: null }, read('fits.local') || {});
 function saveLocal() { try { localStorage.setItem('fits.data', JSON.stringify(D)); localStorage.setItem('fits.local', JSON.stringify(L)); } catch (e) { } }
 const items = () => Object.values(D.items);
 const byId = id => D.items[id];
@@ -606,7 +606,7 @@ function renderHoy() {
 const cap = t => t ? t[0].toUpperCase() + t.slice(1) : '';
 const itemSub = i => cap(i.color) || (TYPES[i.tk] ? TYPES[i.tk].label : '');
 const picOf = (i, cls) => img(i.foto) ? `<img src="${img(i.foto)}" alt="${esc(i.nombre || '')}"${cls === 'lazy' ? ' loading="lazy"' : ''}>` : (i.foto && !fMiss.has(i.foto) ? '<span class="ghost"></span>' : (FLAT[i.tk] ? flatSVG(i.tk, i.hex) : NOIMG));
-const tileHTML = i => `<button class="tile press${i.estado === 'lavando' ? ' wash' : ''}" data-item="${esc(i.id)}"><div class="ph">${picOf(i, 'lazy')}${i.estado === 'lavando' ? '<span class="badge">Lavando</span>' : ''}</div><b>${esc(i.nombre || 'Prenda')}</b><span>${esc(itemSub(i))}</span></button>`;
+const tileHTML = i => `<button class="tile press${i.estado === 'lavando' ? ' wash' : ''}${jobFor(i.id) ? ' fixing' : ''}" data-item="${esc(i.id)}"><div class="ph">${picOf(i, 'lazy')}${i.estado === 'lavando' ? '<span class="badge">Lavando</span>' : ''}</div><b>${esc(i.nombre || 'Prenda')}</b><span>${esc(itemSub(i))}</span></button>`;
 let filter = 'todo', favTab = 'looks';
 const oi = h => { const i = ORDER.indexOf(h); return i < 0 ? 99 : i; };
 function renderArmario() {
@@ -617,6 +617,7 @@ function renderArmario() {
   if (!f.some(x => x[0] === filter)) filter = 'todo';
   $('#filters').innerHTML = its.length ? f.map(([k, n]) => `<button class="pill press" data-f="${k}" aria-pressed="${k === filter}">${n}</button>`).join('') : '';
   $('#count').textContent = its.length ? (its.length === 1 ? '1 prenda' : its.length + ' prendas') : 'Tu ropa';
+  renderJobs();
   const sortF = (a, z) => oi(a.hueco) - oi(z.hueco) || (z.creado || 0) - (a.creado || 0);
   const emptyH = '<div class="empty"><b>Aún no hay nada aquí</b>Haz fotos a tus prendas y las guardo todas con el mismo fondo.<div><button class="cta press" data-add>Añadir prendas</button></div></div>';
   if (filter === 'todo') {
@@ -651,7 +652,11 @@ addEventListener('hashchange', route);
 /* ================= Hojas, avisos ================= */
 let openSheets = [];
 function openSheet(id) { const el = $('#' + id); el.classList.add('on'); $('#scrim').classList.add('on'); if (!openSheets.includes(id)) { openSheets.push(id); try { history.pushState({ sheet: id }, ''); } catch (e) { } } document.body.classList.add('noscroll'); }
-addEventListener('popstate', () => { const top = openSheets.at(-1); if (top) closeSheet(top, true); });
+addEventListener('popstate', () => {
+  // Atrás con la cámara abierta: se cierra la cámara (las fotos hechas no se pierden) y la hoja de añadir sigue
+  if (cam && !openSheets.includes('s-ask')) { closeCam(cam.shots.length > 0); try { history.pushState({ sheet: openSheets.at(-1) }, ''); } catch (e) { } return; }
+  const top = openSheets.at(-1); if (top) closeSheet(top, true);
+});
 function closeSheet(id, fromBack) {
   id = id || openSheets.at(-1); if (!id || !openSheets.includes(id)) return;
   if (!fromBack && history.state && history.state.sheet === id) { history.back(); return; }
@@ -824,7 +829,7 @@ function renderItem(soft) {
   if (soft && document.activeElement && document.activeElement.closest('#itemBody')) return;
   $('#itemTitle').textContent = it.nombre || 'Prenda';
   const pairs = pairsFor(it);
-  $('#itemBody').innerHTML = `<div class="hero">${picOf(it)}</div>
+  $('#itemBody').innerHTML = `<div class="hero${jobFor(it.id) ? ' fixing' : ''}" id="itemHero">${picOf(it)}<span class="fixnote"><span class="spin"></span>Afinando la foto</span></div>
   <div class="seg" id="estSeg" style="margin-top:16px"><button data-v="ok" aria-pressed="${it.estado !== 'lavando'}">Disponible</button><button data-v="lavando" aria-pressed="${it.estado === 'lavando'}">Lavando</button></div>
   <button class="cta bigbtn press" id="btnTry">Montar un look con esta</button>
   <div class="gt">Qué es</div>
@@ -835,7 +840,7 @@ function renderItem(soft) {
     ${canSet(it) ? pickRow('f-conj', 'Conjunto con', 'conj', setOptions(it), (setMate(it) || {}).nombre || 'Nada') : ''}
   </div>
   <div class="gt">Color</div>${swatches(it.color, 'itemSw')}
-  <details class="more"><summary>Más detalles${CHEV}</summary>${detailFields(it)}</details>
+  <details class="more"><summary>Más detalles${CHEV}</summary>${detailFields(it)}${it.foto ? `<div class="gt">Si el recorte no ha quedado bien</div><div class="seg" id="recutSeg"><button data-v="ai">Recorte IA</button><button data-v="basic">Básico</button><button data-v="plain">Sin recortar</button></div>` : ''}</details>
   ${pairs.length ? `<div class="gt">Combina bien con</div><div class="shelf">${pairs.map(tileHTML).join('')}</div>` : ''}
   <button class="soft bigbtn danger press" id="btnDel">Borrar prenda</button>`;
 }
@@ -849,7 +854,7 @@ $('#itemBody').addEventListener('input', e => {
   it.u = Date.now(); clearTimeout(editT); editT = setTimeout(() => { touch(); if (k === 'tk') renderItem(); if (k === 'nombre') $('#itemTitle').textContent = it.nombre || 'Prenda'; }, k === 'nombre' || k === 'corte' ? 500 : 50);
 });
 function setItemColor(it, n) {
-  it.color = n; const c = COLORS.find(x => x.n === n); if (c) { it.hex = c.hex; if (!img(it.foto)) it.claridad = lightOf(c.hex); }
+  it.color = n; it.ac = false; const c = COLORS.find(x => x.n === n); if (c) { it.hex = c.hex; if (!img(it.foto)) it.claridad = lightOf(c.hex); }
   it.familia = famFor(it); it.u = Date.now(); touch();
   for (const b of $$('#itemSw .swt')) { const on = b.dataset.color === n; b.setAttribute('aria-pressed', on); b.setAttribute('aria-checked', on); }
   const nm = $('#itemSw + .swname b'); if (nm) nm.textContent = cap(n);
@@ -858,6 +863,7 @@ function setItemColor(it, n) {
 $('#itemBody').addEventListener('click', async e => {
   const it = byId(itemId); if (!it) return;
   const sw = e.target.closest('#itemSw .swt'); if (sw) { setItemColor(it, sw.dataset.color); return; }
+  const rc = e.target.closest('#recutSeg button'); if (rc) { recut(it, rc.dataset.v); return; }
   const sb = e.target.closest('#estSeg button');
   if (sb) { it.estado = sb.dataset.v; it.u = Date.now(); touch(); for (const x of $$('#estSeg button')) x.setAttribute('aria-pressed', x === sb); toast(sb.dataset.v === 'lavando' ? 'No sale en los looks hasta que vuelva' : 'Disponible otra vez'); ensureLook(); return; }
   if (e.target.closest('#btnTry')) { L.locked = { [it.hueco]: it.id }; closeSheet('s-item'); location.hash = 'hoy'; generate(); renderHoy(); return; }
@@ -866,6 +872,7 @@ $('#itemBody').addEventListener('click', async e => {
     const r = await ask('Se borra la prenda y su foto, también de la nube. No se puede deshacer.', [{ label: 'Borrar prenda', v: 1, bad: true }]);
     if (!r) return;
     { const m = setMate(it); if (m) { m.conj = null; m.u = Date.now(); } }
+    idb.del('src:' + it.id).catch(() => { }); L.jobs = L.jobs.filter(j => j.id !== it.id);
     delete D.items[it.id]; D.del['items:' + it.id] = Date.now();
     if (it.foto) { L.upQ = L.upQ.filter(x => x !== it.foto); L.delQ.push(it.foto); idb.del(it.foto).catch(() => { }); }
     for (const s in L.locked) if (L.locked[s] === it.id) delete L.locked[s];
@@ -882,11 +889,13 @@ function renderAdd() {
   $('#addCount').textContent = queue.length > 1 ? `${qi + 1} de ${queue.length}` : '';
   $('#addTitle').textContent = 'Nueva prenda';
   if (!cur) {
-    $('#addBody').innerHTML = `<label class="drop press" for="files"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="34" height="26" rx="5"/><circle cx="22" cy="23" r="7"/><path d="M15 10l2.5-4h9L29 10"/></svg><b>Haz o elige fotos</b><span class="foot">Puedes elegir varias a la vez</span><input id="files" type="file" accept="image/*" multiple></label>
-    <ul class="tips"><li>Una prenda por foto, entera y estirada.</li><li>Mejor desde arriba, sobre el suelo o la cama.</li><li>Zapatillas: una sola de lado y la app pinta el par.</li></ul>
+    $('#addBody').innerHTML = `<button class="drop press" id="btnCam"><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="34" height="26" rx="5"/><circle cx="22" cy="23" r="7"/><path d="M15 10l2.5-4h9L29 10"/></svg><b>Hacer fotos</b><span class="foot">La cámara te avisa cuando el móvil está recto y dispara sola</span></button>
+    <label class="soft bigbtn press galbtn" for="files">Elegir de la galería<input id="files" type="file" accept="image/*" multiple></label>
+    <ul class="tips"><li>Una prenda por foto, entera y estirada en el suelo o la cama.</li><li>Móvil recto encima, paralelo al suelo: así todas salen desde el mismo sitio.</li><li>Con luz de día y sin flash: el color sale fiel.</li><li>Zapatillas: una sola de lado y la app pinta el par.</li></ul>
     <button class="soft bigbtn press" id="btnNoPhoto">Añadir ropa de debajo sin foto</button>
     <p class="foot" style="margin:8px 16px 0">Tirantes, térmica o mallas térmicas: no salen en el look, pero la app las usa para abrigarte sin chaqueta.</p>`;
     $('#files').onchange = e => { queue = [...e.target.files]; qi = 0; if (queue.length) loadCur(); };
+    $('#btnCam').onclick = openCam;
     $('#btnNoPhoto').onclick = () => { cur = { nophoto: true, f: { tk: '', hueco: 'interior', nombre: '', tipo: 'calle', abriga: 2, familia: 'neutro', color: 'negro', hex: '#1b1b1c', claridad: .1, estampado: 'liso', corte: '', par: false }, touched: new Set(['color']), nameEdited: false, hueco: 'interior' }; renderAdd(); };
     return;
   }
@@ -904,8 +913,7 @@ function renderAdd() {
   }
   const c = cur, f = c.f;
   $('#addBody').innerHTML = `<div class="hero" id="addHero"><span class="status" id="addStatus"></span></div>
-  <div class="seg" id="cutSeg" style="margin-top:14px">${aiOk ? '<button data-v="ai">Recorte IA</button>' : ''}<button data-v="basic">Básico</button><button data-v="plain">Sin recortar</button></div>
-  <div class="group" id="tolRow" style="margin-top:10px"${c.mode === 'basic' ? '' : ' hidden'}><div class="row"><label for="tol">Recorte</label><input id="tol" type="range" min="8" max="80" value="${c.tol}"></div></div>
+  <p class="foot heronote">Guárdala ya: el fondo, el enderezado y el color se terminan de afinar solos después.</p>
   <div class="gt">Qué es</div>
   <div class="pills tight" id="huecoPills">${Object.keys(SLOTS).map(h => `<button class="pill press" data-h="${h}" aria-pressed="${c.hueco === h}">${SLOTS[h]}</button>`).join('')}</div>
   <div class="chips" id="typeChips">${TYPE_LIST[c.hueco].map(([k, n]) => `<button class="chip press" data-tk="${k}" aria-pressed="${f.tk === k}">${esc(n)}</button>`).join('')}</div>
@@ -917,7 +925,6 @@ function renderAdd() {
   <details class="more"><summary>Más detalles${CHEV}</summary><div id="addDetails">${detailFields(f)}</div></details>
   <button class="cta bigbtn press" id="btnSave"${f.tk && c.res ? '' : ' disabled'}>Guardar prenda</button>
   <button class="soft bigbtn press" id="btnSkip" style="margin-top:10px">${queue.length > qi + 1 ? 'Saltar esta' : 'Descartar'}</button>`;
-  for (const x of $$('#cutSeg button')) x.setAttribute('aria-pressed', x.dataset.v === c.mode);
   showCut(); setStatus();
 }
 function setStatus() { const el = $('#addStatus'); if (!el || !cur) return; el.hidden = !cur.status; el.innerHTML = cur.status ? (cur.busy ? '<span class="spin"></span>' : '') + esc(cur.status) : ''; }
@@ -939,40 +946,22 @@ function refreshAddForm() {
   if (c.nophoto) { const cc = COLORS.find(x => x.n === c.f.color); if (cc) c.f.claridad = lightOf(cc.hex); const np = $('#npHero'); if (np) np.innerHTML = c.f.tk ? flatSVG(c.f.tk, c.f.hex) : NOIMG; }
   const b = $('#btnSave'); if (b && !c.saving) b.disabled = !(c.f.tk && (c.res || c.nophoto));
 }
+// Al añadir solo se hace lo rápido (recorte básico pequeño y color) para poder guardar al momento.
+// El recorte con IA y el enderezado buenos se hacen después, en segundo plano (runJobs)
 async function loadCur() {
-  const c = cur = { f: { tk: '', hueco: '', nombre: '', tipo: 'calle', abriga: 2, familia: 'neutro', color: '', hex: '', claridad: .5, estampado: 'liso', corte: '', par: false }, touched: new Set(), nameEdited: false, tol: 30, mode: aiOk ? 'ai' : 'basic', res: null, src: null, hueco: 'arriba', status: 'Cargando foto', busy: true };
+  const c = cur = { f: { tk: '', hueco: '', nombre: '', tipo: 'calle', abriga: 2, familia: 'neutro', color: '', hex: '', claridad: .5, estampado: 'liso', corte: '', par: false }, touched: new Set(), nameEdited: false, res: null, src: null, hueco: 'arriba', status: 'Cargando foto', busy: true };
   renderAdd(); $('#s-add').scrollTop = 0;
-  try { c.src = await fileToCanvas(queue[qi], 1280); } catch (e) { c.status = 'No puedo abrir esta foto'; c.busy = false; setStatus(); return; }
+  try { c.src = fixLight(await fileToCanvas(queue[qi], 1280)).canvas; } catch (e) { c.status = 'No puedo abrir esta foto'; c.busy = false; setStatus(); return; }
   if (cur !== c) return;
-  c.hueco = guessHueco(c.src); renderAdd();
-  await doCut(c);
-}
-async function doCut(c) {
-  if (c.mode === 'ai') {
-    c.busy = true; c.status = 'Quitando el fondo'; setStatus();
-    try {
-      const r = await aiCut(c.src, (k, p) => { if (cur !== c) return; c.status = k === 'descarga' ? `Preparando el recortador (solo la primera vez) ${p}%` : 'Quitando el fondo'; setStatus(); });
-      if (cur !== c) return;
-      if (r) { c.res = r; c.status = 'Fondo quitado'; }
-      else throw new Error('vacío');
-    } catch (e) {
-      if (cur !== c) return;
-      if (e.message === 'nolib') aiOk = false;
-      c.mode = 'basic'; c.res = basicCut(c.src, c.tol) || plain(c.src);
-      c.status = e.message === 'nolib' ? 'Recorte básico: si queda fondo, ajústalo' : 'El recorte IA ha fallado: uso el básico';
-      renderAdd();
-    }
-  } else if (c.mode === 'basic') { c.res = basicCut(c.src, c.tol) || plain(c.src); c.status = c.res.opaque ? 'No he podido quitar el fondo' : ''; }
-  else { c.res = plain(c.src); c.status = ''; }
-  c.busy = false;
+  await new Promise(r => setTimeout(r, 0));
+  c.res = basicCut(shrink(c.src, 520), 30) || plain(c.src);
+  c.hueco = guessHueco(c.res.opaque ? c.src : c.res.canvas);
+  c.busy = false; c.status = '';
   if (c.res && c.f.hueco === 'calzado') c.f.par = c.res.pair;
-  applyColor(c); showCut(); setStatus(); refreshAddForm();
-  setTimeout(() => { if (cur === c && !c.busy) { c.status = ''; setStatus(); } }, 2600);
+  applyColor(c); renderAdd(); refreshAddForm();
 }
 $('#addBody').addEventListener('click', async e => {
   const c = cur; if (!c) return;
-  const cs = e.target.closest('#cutSeg button');
-  if (cs && !c.busy && cs.dataset.v !== c.mode) { c.mode = cs.dataset.v; for (const x of $$('#cutSeg button')) x.setAttribute('aria-pressed', x === cs); $('#tolRow').hidden = c.mode !== 'basic'; await doCut(c); return; }
   const hp = e.target.closest('[data-h]');
   if (hp) { c.hueco = hp.dataset.h; for (const x of $$('#huecoPills .pill')) x.setAttribute('aria-pressed', x === hp); $('#typeChips').innerHTML = TYPE_LIST[c.hueco].map(([k, n]) => `<button class="chip press" data-tk="${k}" aria-pressed="${c.f.tk === k}">${esc(n)}</button>`).join(''); return; }
   const tk = e.target.closest('[data-tk]');
@@ -997,7 +986,6 @@ $('#addBody').addEventListener('click', async e => {
 });
 $('#addBody').addEventListener('input', e => {
   const c = cur; if (!c) return;
-  if (e.target.id === 'tol') { c.tol = +e.target.value; clearTimeout(c.tt); c.tt = setTimeout(() => doCut(c), 90); return; }
   if (e.target.id === 'a-nombre') { c.f.nombre = e.target.value; c.nameEdited = true; return; }
   const el = e.target.closest('[data-k]');
   if (el) { const [k, v] = readField(el); c.f[k] = v; c.touched.add(k); }
@@ -1012,13 +1000,193 @@ async function saveCur() {
       await idb.put(id, blob);
       urls.set(id, URL.createObjectURL(blob));
     }
-    D.items[id] = { id, nombre: f.nombre || autoName(f) || 'Prenda', tk: f.tk, hueco: f.hueco, tipo: f.tipo, abriga: +f.abriga || 2, familia: f.familia, color: f.color, hex: f.hex, claridad: +f.claridad || .5, estampado: f.estampado, corte: f.corte || '', par: !!f.par, cae: f.hueco === 'abajo' ? (f.cae || caeOf(f)) : undefined, foto: c.nophoto ? null : id, estado: 'ok', creado: Date.now(), u: Date.now() };
-    if (!c.nophoto) L.upQ.push(id);
+    D.items[id] = { id, nombre: f.nombre || autoName(f) || 'Prenda', tk: f.tk, hueco: f.hueco, tipo: f.tipo, abriga: +f.abriga || 2, familia: f.familia, color: f.color, hex: f.hex, ac: !c.touched.has('color'), claridad: +f.claridad || .5, estampado: f.estampado, corte: f.corte || '', par: !!f.par, cae: f.hueco === 'abajo' ? (f.cae || caeOf(f)) : undefined, foto: c.nophoto ? null : id, estado: 'ok', creado: Date.now(), u: Date.now() };
+    if (!c.nophoto) {
+      L.upQ.push(id);
+      try {
+        await idb.put('src:' + id, await canvasToBlob(c.src, 'image/jpeg', 0.9));
+        L.av[id] = ANALYSIS;
+        L.jobs.push({ id, mode: 'ai', color0: f.color, name0: D.items[id].nombre, ac: !c.touched.has('color'), an: !c.nameEdited, par: c.touched.has('par') });
+      } catch (e) { }
+    }
     touch();
-    ensureLook(); toast('Guardada en tu armario'); renderAll(); nextInQueue();
+    ensureLook(); toast('Guardada en tu armario'); renderAll(); nextInQueue(); setTimeout(runJobs, 400);
   } catch (e) { toast('No he podido guardarla; prueba otra vez'); c.saving = false; b.disabled = false; b.textContent = 'Guardar prenda'; }
 }
 function nextInQueue() { if (cur && cur.nophoto) { closeSheet('s-add'); return; } if (qi + 1 < queue.length) { qi++; loadCur(); } else closeSheet('s-add'); }
+
+/* ================= Cámara guiada ================= */
+// Móvil paralelo al suelo = todas las prendas vistas desde el mismo sitio. Sin flash = color fiel
+let cam = null;
+async function openCam() {
+  // En iPhone el nivel necesita permiso (se pide al tocar). Si no llega la inclinación, la cámara funciona igual a mano
+  try { if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') await DeviceOrientationEvent.requestPermission(); } catch (e) { }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1920 } }, audio: false }); }
+  catch (e) { toast('No puedo abrir la cámara: elige las fotos de la galería'); return; }
+  cam = { stream, shots: [], tilt: null, steady: 0, armed: true, seen: false, taking: false };
+  const v = $('#camV'); v.srcObject = stream; v.play().catch(() => { });
+  $('#cam').hidden = false; document.documentElement.classList.add('camon');
+  addEventListener('deviceorientation', onTilt);
+  paintCam();
+}
+function closeCam(use) {
+  if (!cam) return;
+  const shots = cam.shots;
+  for (const t of cam.stream.getTracks()) t.stop();
+  removeEventListener('deviceorientation', onTilt);
+  $('#camV').srcObject = null; $('#cam').hidden = true; document.documentElement.classList.remove('camon'); cam = null;
+  if (use && shots.length) { queue = shots; qi = 0; loadCur(); }
+}
+function onTilt(e) {
+  if (!cam || e.beta == null || e.gamma == null) return;
+  cam.seen = true; cam.b = e.beta; cam.g = e.gamma; cam.tilt = Math.hypot(e.beta, e.gamma);
+  const now = performance.now(), level = cam.tilt < 3;
+  if (level) { if (!cam.steady) cam.steady = now; } else cam.steady = 0;
+  if (cam.tilt > 12) cam.armed = true; // has levantado el móvil para poner otra prenda
+  if (L.camAuto !== false && cam.armed && level && now - cam.steady > 700 && !cam.taking) shoot();
+  paintCam();
+}
+function paintCam() {
+  if (!cam) return;
+  const lv = $('#camLevel'), hint = $('#camHint'), lvl = cam.seen && cam.tilt < 3;
+  lv.hidden = !cam.seen;
+  if (cam.seen) { const k = 3.2, cl = v => Math.max(-34, Math.min(34, v)); $('#camBub').style.transform = `translate(${cl(-cam.g * k)}px,${cl(-cam.b * k)}px)`; lv.classList.toggle('ok', lvl); }
+  hint.textContent = !cam.seen ? 'Pon el móvil recto encima de la prenda, sin flash'
+    : !cam.armed && cam.shots.length ? 'Hecha. Pon la siguiente prenda'
+    : lvl ? (L.camAuto !== false ? 'Recto. No te muevas' : 'Recto. Ya puedes hacer la foto')
+    : 'Inclina el móvil hasta que el punto quede en el centro';
+  $('#camN').textContent = cam.shots.length || '';
+  $('#camThumb').classList.toggle('empty', !cam.shots.length);
+  $('#camDone').disabled = !cam.shots.length;
+  $('#camAuto').setAttribute('aria-pressed', L.camAuto !== false);
+}
+async function shoot() {
+  const v = $('#camV'); if (!cam || cam.taking || !v.videoWidth) return;
+  cam.taking = true;
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  const fl = $('#camFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+  try {
+    const b = await canvasToBlob(c, 'image/jpeg', 0.92);
+    if (!cam) return;
+    cam.shots.push(b); cam.armed = false;
+    const im = $('#camThumb img'); if (im.src) URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(b);
+  } catch (e) { toast('No se ha podido hacer la foto'); }
+  if (cam) { cam.taking = false; paintCam(); }
+}
+$('#camShot').onclick = () => shoot();
+$('#camDone').onclick = () => closeCam(true);
+$('#camAuto').onclick = () => { L.camAuto = L.camAuto === false; saveLocal(); paintCam(); };
+$('#camClose').onclick = async () => {
+  if (cam && cam.shots.length) { const n = cam.shots.length; const r = await ask(n === 1 ? '¿Descartar la foto que has hecho?' : `¿Descartar las ${n} fotos que has hecho?`, [{ label: 'Descartar', v: 1, bad: true }]); if (!r) return; }
+  closeCam(false);
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && cam) { const v = $('#camV'); v.pause(); } else if (cam) $('#camV').play().catch(() => { }); });
+
+/* ================= Arreglar fotos en segundo plano ================= */
+// Quita el fondo con IA (o básico si no carga), endereza y afina el color. Una foto detrás de otra, sin bloquear
+let jobBusy = false;
+const jobFor = id => L.jobs.find(j => j.id === id);
+async function runJobs() {
+  if (jobBusy || !L.user) return; jobBusy = true; renderJobs();
+  try {
+    while (L.jobs.length) {
+      const j = L.jobs[0], it = D.items[j.id];
+      const blob = it ? await idb.get('src:' + j.id).catch(() => null) : null;
+      let res = null;
+      if (blob) {
+        try {
+          const src = await blobToCanvas(blob);
+          if (j.mode === 'plain') res = plain(src);
+          else {
+            if (j.mode === 'ai' && aiOk) { try { res = await aiCut(src); } catch (e) { if (e.message === 'nolib') aiOk = false; } }
+            if (!res) res = basicCut(src, 30) || plain(src);
+          }
+        } catch (e) { res = null; }
+      }
+      if (res && D.items[j.id]) await applyJob(D.items[j.id], j, res);
+      L.jobs = L.jobs.filter(x => x !== j); saveLocal(); renderJobs();
+      await new Promise(r => setTimeout(r, 80));
+    }
+  } finally { jobBusy = false; renderJobs(); }
+  reviewOld();
+}
+/* Versión del análisis de prendas. Cada vez que el análisis mejora, se sube este número y la app
+   repasa sola, en segundo plano, todas las prendas que se analizaron con una versión anterior.
+   1: el de siempre · 2: enderezar, colores oscuros con tono, verde grisáceo
+   El color solo se cambia si lo puso la app (nunca si lo elegiste tú en las muestras) */
+const ANALYSIS = 2;
+if (L.oldDone) { for (const id of L.oldDone) L.av[id] = 2; delete L.oldDone; }
+let reviewing = false, reviewLeft = 0;
+async function reviewOld() {
+  if (reviewing || !L.user || L.jobs.length) return; reviewing = true;
+  try {
+    const todo = items().filter(i => (L.av[i.id] || 1) < ANALYSIS && !jobFor(i.id) && i.hueco !== 'interior');
+    reviewLeft = todo.length; renderJobs();
+    for (const it0 of todo) {
+      if (L.jobs.length || !L.user) break;
+      const it = D.items[it0.id]; if (!it) { reviewLeft--; continue; }
+      let ok = true;
+      // ¿El color lo puso la app? Las prendas nuevas lo apuntan (ac); en las de antes se deduce
+      const cn = it.hex && colorNames(it.hex);
+      const auto = cn && !cn.swatch && (it.ac === true || (it.ac === undefined && cn.old === it.color));
+      if (auto && it.ac === undefined) it.ac = true;
+      if (auto && cn.now !== it.color) {
+        const was = autoName(it); it.color = cn.now; it.familia = famFor(it);
+        if (it.nombre === was) it.nombre = autoName(it) || it.nombre;
+        it.u = Date.now(); touch();
+      }
+      if (it.foto) {
+        const b = await idb.get(it.foto).catch(() => null);
+        if (!b) ok = false; // la foto aún no ha bajado de la nube: se repasa otro día
+        else try {
+          const cv = await blobToCanvas(b);
+          if (hasAlpha(cv) && straightAngle(cv)) { const r = refine(cv); await applyJob(it, { ac: false, par: true }, { canvas: r.canvas, pair: r.pair, opaque: false }); }
+        } catch (e) { }
+      }
+      if (ok) { L.av[it.id] = ANALYSIS; saveLocal(); }
+      reviewLeft--; renderJobs();
+      await new Promise(r => setTimeout(r, 40));
+    }
+  } finally { reviewing = false; reviewLeft = 0; renderJobs(); renderAll(); }
+}
+async function applyJob(it, j, res) {
+  const blob = await encode(res.canvas, res.opaque), nid = newId(), old = it.foto;
+  await idb.put(nid, blob); urls.set(nid, URL.createObjectURL(blob));
+  it.foto = nid; it.u = Date.now();
+  // El color se afina con el recorte bueno, salvo que lo hayas cambiado tú
+  if (!res.opaque && j.ac && it.color === j.color0) {
+    const col = colorOf(res.canvas);
+    if (col) { it.hex = col.hex; it.claridad = col.light; it.color = col.name; it.ac = true; it.familia = famFor(it); if (j.an && it.nombre === j.name0) it.nombre = autoName(it) || it.nombre; }
+  }
+  if (it.hueco === 'calzado' && !j.par && !res.opaque) it.par = res.pair;
+  if (old && old !== nid) {
+    if (L.upQ.includes(old)) L.upQ = L.upQ.filter(x => x !== old); else L.delQ.push(old);
+    idb.del(old).catch(() => { }); const u = urls.get(old); urls.delete(old); if (u) setTimeout(() => URL.revokeObjectURL(u), 4000);
+  }
+  L.upQ.push(nid); touch(); renderAll();
+  // La ficha abierta no siempre se vuelve a pintar (si estás tocando algo en ella): la foto se cambia aquí
+  const h = $('#itemHero'); if (h && itemId === it.id) { const n = h.querySelector('.fixnote'); h.innerHTML = picOf(it); if (n) h.append(n); }
+}
+function renderJobs() {
+  const n = L.jobs.length, el = $('#jobsNote');
+  if (el) { el.hidden = !n && !reviewLeft; el.innerHTML = n ? `<span class="spin"></span>${n === 1 ? 'Afinando 1 foto' : `Afinando ${n} fotos`}` : reviewLeft ? `<span class="spin"></span>Repasando tus prendas` : ''; }
+  for (const t of $$('[data-item]')) t.classList.toggle('fixing', !!jobFor(t.dataset.item));
+  const h = $('#itemHero'); if (h) h.classList.toggle('fixing', !!jobFor(itemId));
+}
+// Volver a recortar una prenda desde su ficha
+async function recut(it, mode) {
+  let b = await idb.get('src:' + it.id).catch(() => null);
+  if (!b && it.foto) { // prendas de antes: si se guardaron sin recortar, su foto sirve de original
+    const pb = await idb.get(it.foto).catch(() => null);
+    if (pb && !hasAlpha(await blobToCanvas(pb))) { b = pb; await idb.put('src:' + it.id, pb).catch(() => { }); }
+  }
+  if (!b) { toast(mode === 'plain' ? 'Esta foto ya está recortada y la original no está en este móvil' : 'La foto original no está en este móvil'); return; }
+  L.jobs = L.jobs.filter(j => j.id !== it.id);
+  L.jobs.unshift({ id: it.id, mode, color0: it.color, name0: it.nombre, ac: false, an: false, par: true });
+  saveLocal(); renderJobs(); runJobs(); toast(mode === 'plain' ? 'Pongo la foto sin recortar' : 'Recortando otra vez');
+}
 
 /* ================= Ajustes ================= */
 function renderSettings() {
@@ -1238,7 +1406,7 @@ async function enterApp(fresh) {
   if (fresh) await pull();
   await loadPhotos(); ensureLook(); route();
   if (!fresh) pull();
-  refreshWeather(); silentRelocate(); renderBadge(); loadFriends(true); pruneFriendPhotos();
+  refreshWeather(); silentRelocate(); renderBadge(); loadFriends(true); pruneFriendPhotos(); setTimeout(runJobs, 1500);
 }
 
 /* ================= Amigos ================= */

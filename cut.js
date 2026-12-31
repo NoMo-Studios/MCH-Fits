@@ -1,6 +1,6 @@
-// MCH Fits · quitar el fondo, recortar, sacar el color de la prenda.
-// Primero intenta el recortador con IA que funciona en el propio móvil (@imgly/background-removal).
-// Si no carga o falla, usa un recorte básico que crece desde los bordes de la foto.
+// MCH Fits · quitar el fondo, recortar, enderezar y sacar el color de la prenda. Todo en el propio móvil, gratis.
+// Recorte: primero el recortador con IA (@imgly/background-removal); si no carga o falla, uno básico desde los bordes.
+// Luz: corrige el tono con el suelo cuando es neutro. Forma: gira la prenda hasta que queda recta y simétrica.
 
 const LIBS = [
   'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm',
@@ -54,6 +54,38 @@ export function blobToCanvas(blob) {
 
 export function canvasToBlob(cv, type, q) {
   return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('blob')), type, q));
+}
+
+/* ---------- Luz: si el suelo es blanco o gris, se usa para quitar el tono de la luz ---------- */
+const lin = v => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; };
+const gam = v => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+export function fixLight(src) {
+  const w = src.width, h = src.height, img = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h), d = img.data;
+  const bw = Math.max(2, Math.round(Math.min(w, h) * 0.08)), st = Math.max(1, Math.round((w + h) / 500));
+  const R = [], G = [], B = [];
+  for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) {
+    if (x >= bw && x < w - bw && y >= bw && y < h - bw) continue;
+    const i = (y * w + x) * 4; R.push(lin(d[i])); G.push(lin(d[i + 1])); B.push(lin(d[i + 2]));
+  }
+  const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1] || 0; };
+  const r = med(R), g = med(G), b = med(B), L = lab([gam(r), gam(g), gam(b)]), C = Math.hypot(L[1], L[2]);
+  // Suelos de madera o de color (mucho tono) no se tocan: ahí el tono es del suelo, no de la luz.
+  // Un suelo muy claro (sábana, baldosa blanca) con tono es casi siempre luz cálida o fría: ahí se corrige más
+  const k = Math.max(0, Math.min(1, ((L[0] > 72 ? 25 : 18) - C) / 8)) * 0.8;
+  if (L[0] < 20 || C < 2.5 || k < 0.05 || !r || !g || !b) return { canvas: src, wb: 0 };
+  const m = (r + g + b) / 3, gains = [m / r, m / g, m / b].map(x => 1 + (Math.max(0.75, Math.min(1.35, x)) - 1) * k);
+  const lut = gains.map(gn => { const t = new Uint8ClampedArray(256); for (let v = 0; v < 256; v++) t[v] = gam(Math.min(1, lin(v) * gn)); return t; });
+  for (let i = 0; i < d.length; i += 4) { d[i] = lut[0][d[i]]; d[i + 1] = lut[1][d[i + 1]]; d[i + 2] = lut[2][d[i + 2]]; }
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  out.getContext('2d', { willReadFrequently: true }).putImageData(img, 0, 0);
+  return { canvas: out, wb: +k.toFixed(2) };
+}
+
+// Versión pequeña para el recorte rápido al añadir
+export function shrink(src, max) {
+  const k = Math.min(1, max / Math.max(src.width, src.height)); if (k === 1) return src;
+  const o = document.createElement('canvas'); o.width = Math.round(src.width * k); o.height = Math.round(src.height * k);
+  const c = o.getContext('2d', { willReadFrequently: true }); c.imageSmoothingQuality = 'high'; c.drawImage(src, 0, 0, o.width, o.height); return o;
 }
 
 // Recorte con IA. onStep('descarga', pct) | onStep('recorte')
@@ -160,8 +192,42 @@ export function plain(src) {
   return { canvas: o, pair: false, opaque: true };
 }
 
-// Recorta al contorno de la prenda, la escala y mira si son dos piezas (par de zapatos)
-function finish(cv) {
+/* ---------- Forma: una prenda estirada es simétrica. Se busca el giro que la deja más simétrica ---------- */
+export function straightAngle(cv) {
+  const S = 150, k = S / Math.max(cv.width, cv.height);
+  const w = Math.max(8, Math.round(cv.width * k)), h = Math.max(8, Math.round(cv.height * k));
+  const t = document.createElement('canvas'); t.width = w; t.height = h;
+  const tc = t.getContext('2d', { willReadFrequently: true }); tc.drawImage(cv, 0, 0, w, h);
+  const d = tc.getImageData(0, 0, w, h).data, M = new Uint8Array(w * h);
+  let cx = 0, cy = 0, n = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 110) { M[y * w + x] = 1; cx += x; cy += y; n++; }
+  if (n < 80) return 0;
+  cx /= n; cy /= n;
+  let R = 0; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (M[y * w + x]) R = Math.max(R, Math.hypot(x - cx, y - cy));
+  R = Math.ceil(R) + 1;
+  const sym = th => {
+    const c = Math.cos(th), s = Math.sin(th); let I = 0, U = 0;
+    const at = (u, v) => { const x = Math.round(cx + u * c + v * s), y = Math.round(cy - u * s + v * c); return x >= 0 && y >= 0 && x < w && y < h && M[y * w + x]; };
+    for (let v = -R; v <= R; v++) for (let u = 0; u <= R; u++) { const a = at(u, v), b = at(-u, v); if (a || b) { U++; if (a && b) I++; } }
+    return U ? I / U : 0;
+  };
+  const rad = Math.PI / 180, base = sym(0);
+  let best = 0, bs = base;
+  for (let g = -35; g <= 35; g += 1) { const v = sym(g * rad); if (v > bs + 1e-6) { bs = v; best = g; } }
+  for (let g = best - 1; g <= best + 1; g += 0.2) { const v = sym(g * rad); if (v > bs + 1e-6) { bs = v; best = g; } }
+  // Solo si de verdad queda más recta (un zapato de lado no es simétrico: no se toca)
+  return Math.abs(best) >= 1.5 && bs > 0.72 && bs - base > 0.02 ? best : 0;
+}
+function rotate(cv, deg) {
+  const a = deg * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+  const o = document.createElement('canvas'); o.width = Math.ceil(cv.width * c + cv.height * s); o.height = Math.ceil(cv.width * s + cv.height * c);
+  const x = o.getContext('2d'); x.imageSmoothingQuality = 'high'; x.translate(o.width / 2, o.height / 2); x.rotate(a); x.drawImage(cv, -cv.width / 2, -cv.height / 2);
+  return o;
+}
+
+// Recorta al contorno de la prenda, la endereza, la escala y mira si son dos piezas (par de zapatos)
+function finish(cv0) {
+  const ang = straightAngle(cv0), cv = ang ? rotate(cv0, ang) : cv0;
   const w = cv.width, h = cv.height;
   const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
   let mnx = w, mny = h, mxx = -1, mxy = -1, n = 0;
@@ -176,7 +242,7 @@ function finish(cv) {
   out.width = Math.round(cw * k) + pad * 2; out.height = Math.round(ch * k) + pad * 2;
   const oc = out.getContext('2d'); oc.imageSmoothingQuality = 'high';
   oc.drawImage(cv, mnx, mny, cw, ch, pad, pad, cw * k, ch * k);
-  return { canvas: out, pair: countPieces(out) >= 2, opaque: false };
+  return { canvas: out, pair: countPieces(out) >= 2, opaque: false, angle: ang };
 }
 
 function countPieces(cv) {
@@ -216,7 +282,7 @@ const PALETTE = [
   ['negro', '#1b1b1c', 'neutro'], ['gris oscuro', '#4a4a4c', 'neutro'], ['gris', '#8d8d8f', 'neutro'], ['gris claro', '#c9c9c9', 'neutro'],
   ['blanco', '#f3f3f1', 'neutro'], ['crudo', '#ebe3d2', 'neutro'], ['marino', '#1f2a44', 'neutro'],
   ['beige', '#d8c5a4', 'tierra'], ['arena', '#c6ae86', 'tierra'], ['camel', '#b5895a', 'tierra'], ['wheat', '#c99a52', 'tierra'],
-  ['marrón', '#6a4a34', 'tierra'], ['chocolate', '#3d2a20', 'tierra'], ['caqui', '#8b8a5e', 'tierra'], ['oliva', '#5b6040', 'tierra'],
+  ['marrón', '#6a4a34', 'tierra'], ['chocolate', '#3d2a20', 'tierra'], ['caqui', '#8b8a5e', 'tierra'], ['oliva', '#5b6040', 'tierra'], ['verde grisáceo', '#6b6f5c', 'tierra'],
   ['verde', '#2f7d46', 'color'], ['verde botella', '#1f3d2b', 'color'], ['azul', '#2f5ea8', 'color'], ['celeste', '#9cc3e4', 'color'],
   ['rojo', '#b3262e', 'color'], ['burdeos', '#5e1a26', 'color'], ['rosa', '#e4a2b4', 'color'], ['naranja', '#e07a2e', 'color'],
   ['amarillo', '#e6c540', 'color'], ['morado', '#5b3f7a', 'color']
@@ -241,6 +307,38 @@ function hsl([r, g, b]) {
   return [h, s, l];
 }
 
+// Color con nombre más cercano. Pesa más el tono que lo claro u oscuro: con poca luz o con flash una prenda
+// verde grisácea sale más oscura, pero sigue siendo verde, no gris
+const lchs = L => { const C = Math.hypot(L[1], L[2]); return [L[0], Math.atan2(L[2], L[1]), C / Math.max(L[0], 30)]; };
+let PAL = null;
+export function nearColor(rgb) {
+  PAL = PAL || COLORS.map(c => [c, lchs(lab(hex2rgb(c.hex)))]);
+  const A = lchs(lab(rgb)); let near = COLORS[0], nd = 1e9;
+  for (const [c, B] of PAL) {
+    const dh = Math.abs(A[1] - B[1]), hd = Math.min(dh, 2 * Math.PI - dh), H = 2 * Math.sqrt(A[2] * B[2]) * Math.sin(hd / 2) * 55;
+    const dd = (0.5 * (A[0] - B[0])) ** 2 + (55 * (A[2] - B[2])) ** 2 + H * H;
+    if (dd < nd) { nd = dd; near = c; }
+  }
+  return near;
+}
+// Para el repaso de prendas antiguas: qué nombre daba la versión anterior (sin el nuevo «verde grisáceo») y cuál da ahora
+let OLDP = null;
+export function colorNames(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return null;
+  const rgb = hex2rgb(hex), L0 = lab(rgb);
+  OLDP = OLDP || COLORS.filter(c => c.n !== 'verde grisáceo').map(c => [c, lab(hex2rgb(c.hex))]);
+  let old = null, od = 1e9;
+  for (const [c, L1] of OLDP) { const dd = (L0[0] - L1[0]) ** 2 + (L0[1] - L1[1]) ** 2 + (L0[2] - L1[2]) ** 2; if (dd < od) { od = dd; old = c; } }
+  return { old: old.n, now: nearColor(rgb).n, swatch: COLORS.some(c => c.hex.toLowerCase() === hex.toLowerCase()) };
+}
+// ¿La foto tiene fondo transparente (ya recortada)?
+export function hasAlpha(cv) {
+  const w = cv.width, h = cv.height, d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data, st = Math.max(1, Math.round((w + h) / 160));
+  let t = 0, n = 0; for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) { n++; if (d[(y * w + x) * 4 + 3] < 200) t++; }
+  return t / n > 0.04;
+}
+// Enderezar y recortar al contorno una foto ya recortada
+export const refine = cv => finish(cv);
 export const hexLab = h => lab(hex2rgb(/^#[0-9a-f]{6}$/i.test(h || '') ? h : '#8e8e93'));
 
 // El color que más se repite en la prenda
@@ -249,8 +347,12 @@ export function colorOf(cv) {
   const d = cv.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
   const st = Math.max(1, Math.floor(Math.sqrt(w * h / 9000)));
   const bins = new Map();
+  // Los brillos del flash (lo más claro) y las sombras de los pliegues (lo más oscuro) no cuentan
+  const lum = []; for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) { const i = (y * w + x) * 4; if (d[i + 3] >= 200) lum.push(d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114); }
+  lum.sort((a, b) => a - b); const lo = lum[Math.floor(lum.length * .06)] ?? 0, hi = lum[Math.floor(lum.length * .9)] ?? 255;
   for (let y = 0; y < h; y += st) for (let x = 0; x < w; x += st) {
     const i = (y * w + x) * 4; if (d[i + 3] < 200) continue;
+    const yy = d[i] * .299 + d[i + 1] * .587 + d[i + 2] * .114; if (lum.length > 200 && (yy < lo || yy > hi)) continue;
     const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4);
     let b = bins.get(k); if (!b) { b = [0, 0, 0, 0]; bins.set(k, b); }
     b[0] += d[i]; b[1] += d[i + 1]; b[2] += d[i + 2]; b[3]++;
@@ -268,10 +370,7 @@ export function colorOf(cv) {
   const hex = '#' + rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
   const [hh, s, l] = hsl(rgb);
   const light = +((0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255).toFixed(2);
-  // color con nombre más cercano
-  const L0 = lab(rgb);
-  let near = COLORS[0], nd = 1e9;
-  for (const c of COLORS) { const L1 = lab(hex2rgb(c.hex)); const dd = (L0[0] - L1[0]) ** 2 + (L0[1] - L1[1]) ** 2 + (L0[2] - L1[2]) ** 2; if (dd < nd) { nd = dd; near = c; } }
+  const near = nearColor(rgb);
   let fam = near.f;
   if (fam === 'color' && s < 0.22) fam = 'neutro';
   return { hex, light, sat: +s.toFixed(2), hue: Math.round(hh), name: near.n, fam };
